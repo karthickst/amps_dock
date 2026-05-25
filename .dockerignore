@@ -1,0 +1,5 @@
+.git
+.DS_Store
+config/
+README.md
+docker-compose.yml

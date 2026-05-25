@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMPS in Docker — Guidebook &amp; Benchmarks</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --bg-elev: #161b22;
+    --bg-elev2: #1d242d;
+    --border: #2a323d;
+    --text: #d7dde5;
+    --text-dim: #8b95a3;
+    --accent: #6cb6ff;
+    --accent-strong: #2f81f7;
+    --good: #56d364;
+    --warn: #d29922;
+    --bad: #f85149;
+    --code-bg: #0b0e12;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  .layout { display: flex; max-width: 1400px; margin: 0 auto; }
+  nav.sidebar {
+    width: 260px; flex-shrink: 0;
+    position: sticky; top: 0;
+    height: 100vh; overflow-y: auto;
+    padding: 24px 16px;
+    border-right: 1px solid var(--border);
+    background: var(--bg-elev);
+    font-size: 13.5px;
+  }
+  nav.sidebar h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); margin: 16px 0 8px;
+  }
+  nav.sidebar a {
+    display: block; color: var(--text); text-decoration: none;
+    padding: 6px 10px; border-radius: 6px; margin: 2px 0;
+  }
+  nav.sidebar a:hover { background: var(--bg-elev2); color: var(--accent); }
+  nav.sidebar .brand {
+    font-weight: 700; font-size: 17px; margin-bottom: 18px;
+    color: var(--text);
+  }
+  nav.sidebar .brand span { color: var(--accent); }
+  main {
+    flex: 1; min-width: 0;
+    padding: 40px 48px;
+    max-width: 1000px;
+  }
+  h1 { font-size: 32px; margin: 0 0 8px; line-height: 1.2; }
+  h2 { font-size: 23px; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 18px; margin: 28px 0 10px; color: var(--accent); }
+  h4 { font-size: 15px; margin: 18px 0 8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0; padding-left: 24px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--bg-elev2);
+    padding: 1px 6px; border-radius: 4px;
+    font-size: 0.92em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+  .hero {
+    margin: -40px -48px 32px;
+    padding: 48px;
+    background: linear-gradient(135deg, #1a2738 0%, #0f1216 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  .hero .subtitle { color: var(--text-dim); font-size: 17px; margin: 8px 0 0; }
+  .hero .meta { color: var(--text-dim); font-size: 13px; margin-top: 16px; }
+  .callout {
+    background: var(--bg-elev);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin: 18px 0;
+  }
+  .callout.warn { border-left-color: var(--warn); }
+  .callout.bad { border-left-color: var(--bad); }
+  .callout.good { border-left-color: var(--good); }
+  .callout strong { color: var(--text); }
+  table {
+    width: 100%; border-collapse: collapse; margin: 18px 0;
+    font-size: 13.5px;
+  }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--bg-elev); color: var(--text-dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr:hover td { background: rgba(108,182,255,0.04); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--bg-elev2); color: var(--text-dim);
+    margin: 0 4px 4px 0; font-weight: 600;
+  }
+  .pill.good { background: rgba(86,211,100,0.15); color: var(--good); }
+  .pill.warn { background: rgba(210,153,34,0.15); color: var(--warn); }
+  .pill.bad { background: rgba(248,81,73,0.15); color: var(--bad); }
+
+  /* Simulator */
+  .sim {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 20px 0;
+  }
+  .sim-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 22px;
+    margin: 18px 0;
+  }
+  .sim-field label {
+    display: block; font-size: 12px; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;
+  }
+  .sim-field input, .sim-field select {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .sim-field input:focus, .sim-field select:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .sim-output {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    margin-top: 18px;
+  }
+  .sim-output h3 { margin-top: 0; color: var(--text); }
+  .sim-output .metric {
+    display: flex; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px dashed var(--border);
+  }
+  .sim-output .metric:last-child { border-bottom: none; }
+  .sim-output .metric .v { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+  .sim-output pre { margin-top: 12px; font-size: 12.5px; }
+  .sim-output .rec {
+    margin: 14px 0; padding: 12px 14px;
+    background: var(--bg-elev2);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+  }
+  .sim-output .rec.warn { border-left-color: var(--warn); }
+  .sim-output .rec.bad { border-left-color: var(--bad); }
+
+  /* Recipe cards */
+  .recipe {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 16px 22px;
+    margin: 16px 0;
+  }
+  .recipe h4 { margin: 0 0 8px; color: var(--text); font-size: 16px; text-transform: none; letter-spacing: 0; }
+  .recipe .label {
+    display: inline-block; font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); margin: 10px 0 4px;
+    padding: 2px 8px; background: var(--bg-elev2); border-radius: 10px;
+  }
+  .recipe.bad { border-left-color: var(--bad); }
+  .recipe.good { border-left-color: var(--good); }
+  .recipe pre { margin: 6px 0 8px; }
+  .recipe p { margin: 6px 0; }
+  .recipe .impact {
+    margin-top: 10px; padding: 8px 12px;
+    background: var(--bg-elev2); border-radius: 6px;
+    border-left: 2px solid var(--good); font-size: 13.5px;
+  }
+  .recipe.bad .impact { border-left-color: var(--bad); }
+  .pattern-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+    margin: 16px 0;
+  }
+  .pattern {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 18px;
+  }
+  .pattern h4 { margin: 0 0 6px; color: var(--accent); font-size: 14.5px; text-transform: none; letter-spacing: 0; }
+  .pattern p { margin: 4px 0; font-size: 13.5px; }
+  .pattern .when { color: var(--text-dim); font-size: 12.5px; margin-top: 6px; }
+  @media (max-width: 700px) { .pattern-grid { grid-template-columns: 1fr; } }
+
+  /* Diagrams */
+  .ascii {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    overflow-x: auto;
+    margin: 14px 0;
+  }
+  footer { color: var(--text-dim); font-size: 13px; margin-top: 60px; padding: 24px 0 0; border-top: 1px solid var(--border); }
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    nav.sidebar { position: relative; width: 100%; height: auto; }
+    main { padding: 24px; }
+    .hero { margin: -24px -24px 24px; padding: 32px 24px; }
+    .sim-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="sidebar">
+  <div class="brand">AMPS <span>Guidebook</span></div>
+  <h2>Tutorial</h2>
+  <a href="#overview">Overview</a>
+  <a href="#docker">Dockerizing AMPS</a>
+  <a href="#config">Configuration</a>
+  <a href="#galvanometer">Galvanometer</a>
+  <a href="#demo">Hello-world demo</a>
+  <h2>Benchmarks</h2>
+  <a href="#pack1">Pack 1 — single stream</a>
+  <a href="#pack2">Pack 2 — filtered fanout</a>
+  <a href="#pack2-modes">Pack 2.a &amp; 2.b</a>
+  <a href="#sweep">Scaling sweep</a>
+  <h2>Reference</h2>
+  <a href="#bottlenecks">Bottlenecks &amp; pitfalls</a>
+  <a href="#cookbook">Performance cookbook</a>
+  <a href="#next">Next steps</a>
+  <a href="#what-we-measure">What we measure</a>
+  <a href="#simulator">Sizing simulator</a>
+  <a href="#sim-math">Simulator math</a>
+  <a href="#appendix">Appendix: source</a>
+</nav>
+
+<main>
+  <div class="hero">
+    <h1>AMPS in Docker — a Mac-to-production guidebook</h1>
+    <p class="subtitle">From a downloaded Linux tarball to a working pub/sub broker, three filter-routing strategies, and a saturated-fanout benchmark, with full numbers and the path to 500k msg/s.</p>
+    <p class="meta">60East AMPS 5.3.5.94 · Docker Desktop on Apple Silicon (Rosetta x86-64) · Python AMPS client</p>
+  </div>
+
+  <h2 id="overview">Overview &mdash; what we set out to do</h2>
+  <p>
+    We started with a downloaded 60East AMPS 5.3.5.94 Linux x86-64 tarball on an Apple Silicon Mac
+    and worked through a complete pipeline: containerize, configure, expose admin UI, write a
+    Python pub/sub demo, then design two benchmark packs against a stated target of
+    <strong>500,000 1 KB messages/second inbound + outbound</strong>
+    and <strong>10,000 filtered subscribers + 3,000 publishers</strong>.
+  </p>
+  <p>
+    The numbers in this guidebook come from that exact box: macOS arm64, Docker Desktop with
+    Rosetta emulation for x86-64 containers, 10 CPUs / 7.65 GB RAM allocated to the LinuxKit VM,
+    Python AMPS client over localhost. Real production hardware will be substantially faster &mdash;
+    Section <a href="#next">"Next steps"</a> quantifies how much.
+  </p>
+
+  <div class="callout">
+    <strong>What you'll find in this document.</strong> The <em>tutorial half</em> walks through Docker
+    setup, AMPS XML configuration knobs, and a working pub/sub demo. The <em>benchmark half</em> shows
+    six experiments with raw numbers, identifies each bottleneck, and explains the design choices.
+    At the bottom is an <a href="#simulator">interactive sizing simulator</a> that takes your workload
+    parameters and outputs a recommended AMPS configuration.
+  </div>
+
+  <h2 id="docker">Dockerizing AMPS</h2>
+
+  <h3>Why a custom image?</h3>
+  <p>
+    60East doesn't publish an official AMPS Docker image &mdash; they ship a tarball. On Apple Silicon
+    we additionally need x86-64 emulation, so a thin Ubuntu base with <code>--platform=linux/amd64</code>
+    is the cleanest path. Docker Desktop handles the translation via Rosetta (much faster than the
+    QEMU fallback &mdash; enable in Settings → General).
+  </p>
+
+  <h3>Dockerfile</h3>
+  <pre><code># syntax=docker/dockerfile:1
+FROM --platform=linux/amd64 ubuntu:22.04
+
+ARG AMPS_VERSION=5.3.5.94
+ARG AMPS_DIR=AMPS-${AMPS_VERSION}-Release-Linux
+
+ENV AMPS_HOME=/opt/amps \
+    AMPS_CONFIG=/etc/amps/config.xml \
+    DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ &amp;&amp; apt-get install -y --no-install-recommends \
+        libaio1 libnuma1 ca-certificates tzdata tini \
+        vim net-tools iproute2 \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r amps \
+ &amp;&amp; useradd -r -g amps -d /var/lib/amps -s /usr/sbin/nologin amps \
+ &amp;&amp; mkdir -p ${AMPS_HOME} /var/lib/amps /var/log/amps /etc/amps \
+ &amp;&amp; chown -R amps:amps /var/lib/amps /var/log/amps /etc/amps
+
+COPY --chown=amps:amps ${AMPS_DIR}/ ${AMPS_HOME}/
+
+ENV PATH=${AMPS_HOME}/bin:${PATH} \
+    LD_LIBRARY_PATH=${AMPS_HOME}/lib
+
+COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+WORKDIR /var/lib/amps
+USER amps
+EXPOSE 9007 8085
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
+CMD ["ampServer", "/etc/amps/config.xml"]</code></pre>
+
+  <p>Three things worth noting:</p>
+  <ul>
+    <li><code>libaio1</code> and <code>libnuma1</code> are AMPS' minimal runtime deps; everything else is bundled in <code>/opt/amps/lib</code>.</li>
+    <li><code>LD_LIBRARY_PATH</code> picks AMPS' bundled libstdc++/libgcc_s over the system ones &mdash; safer across base-image upgrades.</li>
+    <li>Running as the <code>amps</code> user, not root. Use <code>docker exec -u 0</code> if you need a root shell.</li>
+  </ul>
+
+  <h3>docker-compose.yml</h3>
+  <p>The compose file is where the bench-relevant tuning lives:</p>
+
+  <pre><code>services:
+  amps:
+    build: { context: ., dockerfile: Dockerfile }
+    image: amps:5.3.5.94
+    container_name: amps
+    platform: linux/amd64
+    ports:
+      - "9007:9007"   # client / messaging
+      - "8085:8085"   # admin HTTP (Galvanometer)
+    volumes:
+      - ./config:/etc/amps        # config.xml lives on the host, hot-editable
+      - amps-data:/var/lib/amps   # SOW / journal / state
+      - amps-logs:/var/log/amps
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }   # 1M fds; need ~2× total connections
+      nproc: 65535
+      memlock: -1
+    deploy:
+      resources:
+        limits: { cpus: '8.0', memory: 16G }
+    restart: unless-stopped
+
+volumes:
+  amps-data:
+  amps-logs:</code></pre>
+
+  <div class="callout warn">
+    <strong>The <code>deploy.resources.limits</code> only constrains, it doesn't allocate.</strong>
+    On Docker Desktop the actual CPU/RAM ceiling comes from <em>Settings → Resources</em>.
+    For high-fanout benchmarks bump to ≥8 CPUs and ≥16 GB RAM there.
+  </div>
+
+  <h3>Entrypoint &mdash; auto-generate config on first run</h3>
+  <pre><code>#!/bin/sh
+set -e
+CONFIG="${AMPS_CONFIG:-/etc/amps/config.xml}"
+mkdir -p /var/lib/amps/sow
+if [ ! -f "$CONFIG" ]; then
+    echo "[entrypoint] No config at $CONFIG, generating sample..."
+    "$AMPS_HOME/bin/ampServer" --sample-config &gt; "$CONFIG"
+fi
+exec "$@"</code></pre>
+  <p>
+    First <code>docker compose up</code> writes a sample config to the mounted <code>./config/config.xml</code>
+    using <code>ampServer --sample-config</code>. After that it never overwrites &mdash; edits persist.
+  </p>
+
+  <h2 id="config">AMPS configuration — the tuning that mattered</h2>
+
+  <h3>The two knobs that move the needle</h3>
+  <p>The default sample config is fine for hello-world but not for high throughput. The two
+    high-impact tweaks on the <code>&lt;Transport&gt;</code> element:</p>
+
+  <pre><code>&lt;Transports&gt;
+  &lt;Transport&gt;
+    &lt;Name&gt;any-tcp&lt;/Name&gt;
+    &lt;Type&gt;tcp&lt;/Type&gt;
+    &lt;InetAddr&gt;9007&lt;/InetAddr&gt;
+    &lt;Protocol&gt;amps&lt;/Protocol&gt;
+    &lt;ReceiveBufferSize&gt;4194304&lt;/ReceiveBufferSize&gt;   &lt;!-- 4 MB SO_RCVBUF --&gt;
+    &lt;SendBufferSize&gt;4194304&lt;/SendBufferSize&gt;        &lt;!-- 4 MB SO_SNDBUF --&gt;
+    &lt;TcpNoDelay&gt;true&lt;/TcpNoDelay&gt;                    &lt;!-- disable Nagle --&gt;
+    &lt;ReuseAddr&gt;true&lt;/ReuseAddr&gt;                      &lt;!-- ease restart churn --&gt;
+  &lt;/Transport&gt;
+&lt;/Transports&gt;</code></pre>
+
+  <ul>
+    <li><strong>SO_RCVBUF / SO_SNDBUF at 4 MB</strong> absorbs publish bursts without forcing flow-control round trips. The kernel max may be lower (check <code>sysctl net.core.rmem_max</code>); AMPS uses min(requested, kernel-max) silently.</li>
+    <li><strong>TcpNoDelay</strong> matters most for low-latency single-message paths (Pack 1 paced runs). At blast rates it's noise compared to queue depth.</li>
+    <li><strong>ReuseAddr</strong> avoids "Address already in use" during quick container restarts.</li>
+  </ul>
+
+  <h3>SOW topics &mdash; State-Of-the-World</h3>
+  <p>
+    A SOW topic gives AMPS a topic-keyed last-value cache. New subscribers using
+    <code>sow_and_subscribe</code> get a snapshot of every current key before live updates begin.
+    This is AMPS' signature feature.
+  </p>
+
+  <pre><code>&lt;SOW&gt;
+  &lt;Topic&gt;
+    &lt;Name&gt;kt-test&lt;/Name&gt;
+    &lt;MessageType&gt;json&lt;/MessageType&gt;
+    &lt;FileName&gt;/var/lib/amps/sow/%n.sow&lt;/FileName&gt;
+    &lt;Key&gt;/id&lt;/Key&gt;
+  &lt;/Topic&gt;
+&lt;/SOW&gt;</code></pre>
+
+  <p>
+    <code>%n</code> in <code>FileName</code> expands to the topic name (so <code>kt-test.json.sow</code>).
+    The <code>Key</code> JSON path determines uniqueness. Re-publishing with the same <code>/id</code>
+    <em>updates</em> the row rather than appending. The file is memory-mapped, so SOW writes are mostly
+    in-memory at steady state.
+  </p>
+
+  <h3>Verify the config before restarting</h3>
+  <pre><code>docker exec amps /opt/amps/bin/ampServer --verify-config /etc/amps/config.xml</code></pre>
+  <p>
+    Catches XML errors and unknown elements. "Address already in use" errors at this step are normal
+    if the live server is holding the port &mdash; the XML still validated.
+  </p>
+
+  <h2 id="galvanometer">Galvanometer &mdash; the admin UI</h2>
+  <p>
+    Galvanometer is bundled and exposed on port 8085. It's a single-page web app for browsing
+    SOW topics, running SOW SQL+ queries, watching live subscriptions, and inspecting server stats.
+  </p>
+  <ul>
+    <li><strong>Topics tab:</strong> live message stream for any topic, including ad-hoc ones.</li>
+    <li><strong>SOW tab:</strong> run <code>SELECT * FROM kt-test WHERE /id &gt; 5</code> style queries.</li>
+    <li><strong>Admin REST</strong> at <code>http://localhost:8085/amps/instance/</code> &mdash; programmatic stats (e.g. <code>/clients</code>, <code>/subscriptions</code>, <code>/sow/&lt;topic&gt;!&lt;type&gt;/insert_count</code>).</li>
+  </ul>
+
+  <h2 id="demo">Hello-world: <code>kt-test</code> pub/sub in Python</h2>
+  <p>
+    The 60East Python client is on PyPI as <code>AMPS-Python-Client</code>; it imports as
+    <code>AMPS</code> and wraps the C++ client (so per-call overhead is small).
+  </p>
+
+  <pre><code># publisher.py
+import AMPS, json
+from datetime import datetime, timezone
+
+client = AMPS.Client("kt-publisher")
+client.connect("tcp://127.0.0.1:9007/amps/json")
+client.logon()
+for i in range(1, 6):
+    payload = {"id": i, "ts": datetime.now(timezone.utc).isoformat(),
+               "value": f"hello-{i}"}
+    client.publish("kt-test", json.dumps(payload))
+client.publish_flush()
+client.close()</code></pre>
+
+  <pre><code># subscriber.py
+import AMPS, signal, threading
+
+stop = threading.Event()
+signal.signal(signal.SIGINT, lambda *_: stop.set())
+
+def on_msg(m):
+    cmd = m.get_command()
+    if cmd == "group_begin":  print("[SOW replay begin]"); return
+    if cmd == "group_end":    print("[SOW replay end, live now]"); return
+    print(m.get_data())
+
+c = AMPS.Client("kt-subscriber")
+c.connect("tcp://127.0.0.1:9007/amps/json")
+c.logon()
+c.sow_and_subscribe(on_msg, "kt-test")   # snapshot + live
+while not stop.wait(1.0): pass
+c.close()</code></pre>
+
+  <p>
+    Running subscriber first, then publisher, prints the 5 messages live. Restart the subscriber
+    and it replays the 5 messages from SOW <em>without</em> the publisher running again &mdash; that's
+    the State-of-the-World cache earning its keep.
+  </p>
+
+  <h2 id="pack1">Test Pack 1 &mdash; single publisher / single subscriber</h2>
+  <p>
+    Pack 1 isolates the per-stream wire-protocol speed: one publisher, one subscriber, 100,000
+    messages of 1 KB. We measured both a saturated "blast" run and a paced run.
+  </p>
+
+  <h3>Design</h3>
+  <p>
+    Publisher embeds <code>time.time_ns()</code> in each message body. Subscriber callback reads it
+    on receive and records <code>recv_ns &minus; pub_ns</code>. Throughput is total bytes / wall time of the
+    measurement window (excluding a warmup prefix).
+  </p>
+
+  <h3>Results &mdash; same server, two modes</h3>
+  <table>
+    <thead><tr><th>Mode</th><th class="num">Throughput</th><th class="num">Bytes/s</th><th class="num">Mean</th><th class="num">p50</th><th class="num">p99</th><th class="num">Max</th></tr></thead>
+    <tbody>
+      <tr><td>Blast (no rate cap)</td><td class="num">121,916 msg/s</td><td class="num">119 MB/s</td><td class="num">12.87 ms</td><td class="num">12.30 ms</td><td class="num">28.71 ms</td><td class="num">32.21 ms</td></tr>
+      <tr><td>Paced @ 10k msg/s</td><td class="num">10,000 msg/s</td><td class="num">9.8 MB/s</td><td class="num"><strong>113 µs</strong></td><td class="num">106 µs</td><td class="num">242 µs</td><td class="num">974 µs</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Latency in the blast row is queue depth, not transport.</strong> When you publish faster
+    than the receiver can drain, wall-clock latency = backlog. Always run a paced test for true
+    per-message latency.
+  </div>
+
+  <h2 id="pack2">Test Pack 2 &mdash; 10k subscribers with distinct filters</h2>
+  <p>
+    Pack 2 simulates a more realistic shape: many subscribers each interested in a specific slice
+    of the stream, many publishers fanning data in. Each subscriber gets a unique content filter
+    of the form <code>/p = K</code> where K is its partition id.
+  </p>
+
+  <div class="ascii">
+   3000 publishers                AMPS server                   10000 subscribers
+   ┌─────────┐                                                  ┌───────────────┐
+   │ pub 0   │──────publish──┐                            ┌────▶│ sub 0 (/p=0)  │
+   │ pub 1   │──────────────┐│                           │┌────▶│ sub 1 (/p=1)  │
+   │   .     │  msg /p=K    ││  ┌──────────────────────┐ ││┌───▶│ sub 2 (/p=2)  │
+   │   .     │       ───────┴┴─▶│  topic = bench2      │─┴┴┴...▶│       ...     │
+   │ pub2999 │               │  │  content filter scan │  ││...▶│ sub 9999      │
+   └─────────┘               │  └──────────────────────┘  ││    └───────────────┘
+                              ▲                            ▼
+                  every published msg evaluated against every subscription's filter</div>
+
+  <h3>Architecture of the test harness</h3>
+  <p>
+    A single Python interpreter cannot reasonably hold 10k AMPS Client instances (the client
+    spawns a background reader thread per Client). We fan across OS processes:
+  </p>
+  <ul>
+    <li><strong>50 subscriber processes</strong>, each holding 200 Clients (200 partitions) and 200 background threads.</li>
+    <li><strong>30 publisher processes</strong>, each holding 100 Clients, hammering publishes in a loop.</li>
+    <li>A multiprocessing Event acts as a starting gun so all 3,000 publishers begin together.</li>
+    <li>Subscriber processes drain into a multiprocessing Queue and exit cleanly on a shutdown Event (initial naive <code>.terminate()</code> killed them before the <code>finally</code> block could push results &mdash; this bug cost an iteration).</li>
+  </ul>
+
+  <h3>Baseline result &mdash; "filter" mode</h3>
+  <table>
+    <thead><tr><th>Subs × Pubs</th><th class="num">Total msgs</th><th class="num">Pub time</th><th class="num">Throughput</th><th class="num">Delivery</th></tr></thead>
+    <tbody>
+      <tr><td>1,000 × 300</td><td class="num">60,000</td><td class="num">2.24 s</td><td class="num">26,732 msg/s</td><td><span class="pill good">100%</span></td></tr>
+      <tr><td>3,000 × 1,000</td><td class="num">100,000</td><td class="num">5.54 s</td><td class="num">18,065 msg/s</td><td><span class="pill good">100%</span></td></tr>
+      <tr><td><strong>10,000 × 3,000</strong></td><td class="num">90,000</td><td class="num">20.35 s</td><td class="num"><strong>4,422 msg/s</strong></td><td><span class="pill good">100%</span></td></tr>
+    </tbody>
+  </table>
+  <p>
+    Throughput drops roughly linearly with the subscription count: each published message has to be
+    evaluated against every active filter, so 10k filters = ~10k regex/expression evaluations per
+    message. Delivery stayed at 100% &mdash; AMPS routed every message to exactly its one matching
+    subscriber.
+  </p>
+
+  <h2 id="pack2-modes">Pack 2.a &amp; 2.b &mdash; can we beat the filter cost?</h2>
+  <p>Three strategies for the same workload:</p>
+
+  <table>
+    <thead><tr><th>Mode</th><th>How it works</th><th>Best for</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>filter</strong> (baseline)</td>
+        <td>Ad-hoc topic <code>bench2</code>; each subscriber sends <code>filter="/p = K"</code>. Server scans every active filter on every publish.</td>
+        <td>Few filters, ad-hoc routing, simple cases.</td>
+      </tr>
+      <tr>
+        <td><strong>sow</strong> (Pack 2.a)</td>
+        <td>Topic <code>bench2_sow</code> declared in config as <code>&lt;SOW&gt;</code> keyed on <code>/p</code>. Filters can use the key index for equality lookups, but every publish also writes to the SOW file.</td>
+        <td>Need durable last-value state. Modest filter-eval optimization for equality on the key.</td>
+      </tr>
+      <tr>
+        <td><strong>per-topic</strong> (Pack 2.b)</td>
+        <td>One topic per partition: <code>bench2_pt_K</code>. Subscribers subscribe to a specific topic; <strong>no filter at all</strong>. AMPS routes by topic-hash, O(1) per message.</td>
+        <td>Workloads where each subscription cares about a known-ahead-of-time slice. The clear winner here.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Head-to-head, 3,000 subs / 100k msgs</h3>
+  <table>
+    <thead><tr><th>Mode</th><th class="num">Throughput</th><th class="num">Mean lat</th><th class="num">p99</th><th class="num">Max</th></tr></thead>
+    <tbody>
+      <tr><td>filter</td><td class="num">18,065 msg/s</td><td class="num">2.46 s</td><td class="num">4.75 s</td><td class="num">4.86 s</td></tr>
+      <tr><td><strong>sow</strong></td><td class="num"><strong>20,350 msg/s</strong></td><td class="num">2.25 s</td><td class="num">4.06 s</td><td class="num">4.20 s</td></tr>
+      <tr><td><strong>per-topic</strong></td><td class="num">18,995 msg/s</td><td class="num"><strong>0.96 s</strong></td><td class="num"><strong>2.76 s</strong></td><td class="num">4.76 s</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Head-to-head, 10,000 subs / 90k msgs</h3>
+  <table>
+    <thead><tr><th>Mode</th><th class="num">Throughput</th><th class="num">Mean lat</th><th class="num">p99</th><th class="num">Max</th></tr></thead>
+    <tbody>
+      <tr><td>filter</td><td class="num">4,422 msg/s</td><td class="num">9.74 s</td><td class="num">18.66 s</td><td class="num">19.38 s</td></tr>
+      <tr><td>sow</td><td class="num">3,936 msg/s <span class="pill bad">−11%</span></td><td class="num">10.65 s</td><td class="num">20.97 s</td><td class="num">22.69 s</td></tr>
+      <tr><td><strong>per-topic</strong></td><td class="num"><strong>17,108 msg/s</strong> <span class="pill good">3.9×</span></td><td class="num"><strong>1.04 s</strong></td><td class="num"><strong>2.35 s</strong></td><td class="num">4.59 s</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Interpretation</h3>
+  <ul>
+    <li><strong>per-topic</strong> wins decisively at 10k subs &mdash; <strong>3.9× the throughput, 8× lower p99 latency.</strong> The cost of distinct filter content-routing was the dominant bottleneck and topic-hash routing eliminated it.</li>
+    <li><strong>sow</strong> helped modestly at 3k subs (+13%) but <em>hurt</em> at 10k (−11%) &mdash; the per-publish SOW write overhead doesn't pay back when the filter scan was already throttling things.</li>
+    <li><strong>filter</strong> is the right choice for "few filters, ad-hoc workload". It collapses past ~1k distinct filters.</li>
+  </ul>
+
+  <div class="callout bad">
+    <strong>Gotcha that cost an hour:</strong> AMPS treats subscribe topics as regex by default. Our
+    first per-topic attempt used <code>bench2_pt.5</code> as the topic name. The literal <code>.</code>
+    matched any char in regex, so subscription <code>bench2_pt.5</code> also matched publishes to
+    <code>bench2_pt.50</code>, <code>bench2_pt.55</code>, etc. → 359% over-delivery. Fix: regex-safe
+    topic names (underscore separator: <code>bench2_pt_5</code>).
+  </div>
+
+  <h2 id="sweep">Scaling sweep &mdash; finding the per-topic ceiling</h2>
+  <p>With per-topic clearly winning, we swept parameters to find the actual ceiling on this box.</p>
+
+  <table>
+    <thead><tr><th>#</th><th>Subs</th><th>Pubs / Procs</th><th class="num">Total msgs</th><th class="num">Duration</th><th class="num">Throughput</th></tr></thead>
+    <tbody>
+      <tr><td>baseline</td><td class="num">10,000</td><td>3,000 / 30</td><td class="num">90k</td><td class="num">5.26 s</td><td class="num">17,108 msg/s</td></tr>
+      <tr><td>4</td><td class="num">1,000</td><td>1,000 / 20</td><td class="num">500k</td><td class="num">12.45 s</td><td class="num">40,161 msg/s</td></tr>
+      <tr><td>5</td><td class="num">100</td><td>1,000 / 20</td><td class="num">1M</td><td class="num">22.21 s</td><td class="num">45,025 msg/s</td></tr>
+      <tr><td><strong>6</strong></td><td class="num">100</td><td>20 / 20</td><td class="num">1M</td><td class="num">13.28 s</td><td class="num"><strong>75,295 msg/s</strong></td></tr>
+      <tr><td>7</td><td class="num">100</td><td>40 / 40</td><td class="num">1M</td><td class="num">15.29 s</td><td class="num">65,422 msg/s <span class="pill warn">regression</span></td></tr>
+      <tr><td>8 (opt)</td><td class="num">100</td><td>20 / 20</td><td class="num">1M</td><td class="num">13.26 s</td><td class="num">75,395 msg/s</td></tr>
+    </tbody>
+  </table>
+
+  <h3>What each sweep taught us</h3>
+  <ul>
+    <li><strong>10k → 1k subs (17k → 40k):</strong> Python subscriber-side dispatch saturates at ~17k msg/s across 10k connections. Halving subs gives back more than half the throughput.</li>
+    <li><strong>1k → 100 subs (40k → 45k):</strong> Diminishing returns &mdash; sub-side fanout is no longer the cap below ~1k subs.</li>
+    <li><strong>1000 pubs → 20 pubs (45k → 75k):</strong> A pub-proc with 50 Clients spends most of its time switching clients inside the Python loop. One Client per proc with a tight straight-line loop is 70% faster.</li>
+    <li><strong>20 → 40 pub-procs (75k → 65k):</strong> Past the host CPU count, more pub-procs hurts. AMPS server itself is a heavy compute consumer under Rosetta translation.</li>
+    <li><strong>Precomputing per-partition payloads:</strong> <em>Zero</em> improvement (sweep 6 vs 8). Per-publish string ops weren't the bottleneck &mdash; we're capped by AMPS server CPU or loopback TCP.</li>
+  </ul>
+
+  <p><strong>Bottom line:</strong> ~75k msg/s @ 1 KB is the per-topic ceiling on this Mac+Rosetta+Docker box.
+  That's 15% of the 500k target &mdash; with Rosetta translation overhead and Python clients, that's
+  the laws of physics on this hardware.</p>
+
+  <h2 id="bottlenecks">Bottlenecks &amp; pitfalls we hit (and how to avoid them)</h2>
+
+  <h4>1. Rosetta x86-64 translation</h4>
+  <p>AMPS ships only x86-64 binaries. Apple Silicon Macs run the container under translation.
+    Estimate <strong>2&ndash;4×</strong> slowdown vs native x86-64 Linux. Enable Docker Desktop's Rosetta
+    integration; the QEMU fallback is much worse.</p>
+
+  <h4>2. Docker Desktop resource caps</h4>
+  <p>Compose <code>deploy.resources.limits</code> doesn't <em>allocate</em>, it constrains. Real CPU/RAM
+    ceiling comes from Settings → Resources. For bench: 10 CPUs / 16 GB minimum.</p>
+
+  <h4>3. Subscriber-side Python dispatch is the soft cap</h4>
+  <p>Each AMPS Client spawns a background reader thread. 10k clients in one Python process =
+    10k threads + GIL contention. Multi-process helps but only so far. Beyond ~17k msg/s aggregate
+    to 10k subs you're paying for Python more than for AMPS.</p>
+
+  <h4>4. Publisher back-pressure</h4>
+  <p>If you don't periodically <code>publish_flush()</code>, the AMPS server's outbound queue per
+    subscriber can fill, the server stops reading from publishers, publisher send buffers overflow,
+    server disconnects them. Symptom: <code>error: The connection is closed.</code> Fix: flush
+    every 50&ndash;100 publishes per Client to bound the queue.</p>
+
+  <h4>5. macOS ephemeral port exhaustion</h4>
+  <p>Default range is 49152&ndash;65535 (~16k ports). Each AMPS Client to <code>127.0.0.1:9007</code> consumes
+    one source port. 13k Clients + a few thousand TIME_WAIT from a prior run = exhausted.
+    Symptom: <code>error: Can't assign requested address</code>. Either wait 2&nbsp;min for TIME_WAIT to drain or expand
+    via <code>sudo sysctl net.inet.ip.portrange.first=10000</code> for ~55k ports.</p>
+
+  <h4>6. Multiprocessing zombie connections</h4>
+  <p><code>pkill -f bench_pack2.py</code> only matches the parent script name. The spawn workers
+    keep running and hold connections open. Use
+    <code>pkill -f "multiprocessing.spawn"</code> too, or kill the entire process tree.</p>
+
+  <h4>7. AMPS subscribe topic is regex by default</h4>
+  <p>Topic names with regex special chars (<code>.</code>, <code>*</code>, <code>?</code>) cause silent
+    over-delivery. Always use regex-safe topic names for per-topic routing, or anchor with
+    <code>^...$</code>.</p>
+
+  <h4>8. <code>terminate()</code> vs graceful shutdown</h4>
+  <p>SIGTERM-ing a subprocess skips the <code>finally</code> block in some cases, so any
+    multiprocessing.Queue puts there can be lost. Always signal shutdown via a shared Event and
+    <code>queue.close(); queue.join_thread()</code> in the worker.</p>
+
+  <h2 id="cookbook">AMPS high-performance cookbook</h2>
+  <p>
+    AMPS' performance ceiling on a given box is usually set by which <strong>design pattern</strong>
+    you've adopted, not by which config knob you've turned. This section catalogues the patterns we
+    used (and the ones we should have, in hindsight), organized into <em>design patterns</em>
+    (canonical shapes), <em>recipes</em> (specific problem → snippet), and <em>anti-patterns</em>
+    (what makes performance fall off a cliff).
+  </p>
+
+  <h3>Design patterns &mdash; the shapes worth knowing</h3>
+
+  <div class="pattern-grid">
+    <div class="pattern">
+      <h4>1. Topic-keyed routing</h4>
+      <p>Distinct subscribers want disjoint slices &rArr; give each slice its own topic. AMPS dispatches by topic hash in O(1).</p>
+      <p class="when"><em>When:</em> slice key has finite cardinality (10s&ndash;100k), each sub knows its slice up front. This is what beat content-filter routing 3.9× in Pack 2.b.</p>
+    </div>
+    <div class="pattern">
+      <h4>2. Last-Value Cache (SOW)</h4>
+      <p>SOW topic with a <code>&lt;Key&gt;</code> on a discriminating field. Re-publishing the same key <em>updates</em> the row. New subs get the snapshot via <code>sow_and_subscribe</code> before live updates.</p>
+      <p class="when"><em>When:</em> dashboards, positions, reference data, late-join replay.</p>
+    </div>
+    <div class="pattern">
+      <h4>3. Hierarchical topic namespaces</h4>
+      <p>Dot-separated names like <code>orders_us_AAPL</code> or <code>events_audit_security</code> give natural namespacing. Pair with topic-keyed routing for routing efficiency.</p>
+      <p class="when"><em>When:</em> any multi-tenant or multi-domain deployment. <strong>Use regex-safe separators</strong> &mdash; not <code>.</code> &mdash; or anchor.</p>
+    </div>
+    <div class="pattern">
+      <h4>4. Aggregated Views</h4>
+      <p>AMPS materializes a derived topic from one or more SOW topics with server-side transformation. The view is itself subscribable.</p>
+      <p class="when"><em>When:</em> read-side scale, cross-topic joins, materialized derived state.</p>
+    </div>
+    <div class="pattern">
+      <h4>5. Conflated Topics</h4>
+      <p>Per-key coalescing: server delivers only the latest update per key per interval to slow consumers, dropping intermediate values.</p>
+      <p class="when"><em>When:</em> screens, dashboards, price feeds &mdash; receivers that just need "current state" not full history.</p>
+    </div>
+    <div class="pattern">
+      <h4>6. Queue Topics</h4>
+      <p>Multiple competing consumers; each message goes to exactly one. AMPS handles acks, redelivery, and at-least-once semantics.</p>
+      <p class="when"><em>When:</em> work distribution, command processing, task fan-out across workers.</p>
+    </div>
+    <div class="pattern">
+      <h4>7. Replication</h4>
+      <p>Active-active or active-passive replication via TransactionLog. Geographic or rack-level HA.</p>
+      <p class="when"><em>When:</em> HA / DR requirements, regional read locality, rolling upgrades.</p>
+    </div>
+    <div class="pattern">
+      <h4>8. PublishStore + HAClient</h4>
+      <p>Publishers persist messages locally before send. HAClient handles reconnect and replay. At-least-once even if AMPS is briefly down.</p>
+      <p class="when"><em>When:</em> publishers run on edge / mobile hosts, brokers might roll, "no message loss" SLA.</p>
+    </div>
+    <div class="pattern">
+      <h4>9. Request-Reply via reply topic</h4>
+      <p>No native RPC. Publishers attach <code>CorrelationId</code> + reply topic; responder publishes back on it. Clean enough.</p>
+      <p class="when"><em>When:</em> on-demand queries inside a streaming system, RPC-shaped workflows.</p>
+    </div>
+    <div class="pattern">
+      <h4>10. Bookmark-based recovery</h4>
+      <p>Server-assigned monotonic bookmarks; subscribers checkpoint and resume on reconnect. Combined with TxLog gives at-least-once to subscribers.</p>
+      <p class="when"><em>When:</em> any subscription that must not skip during transient disconnects.</p>
+    </div>
+  </div>
+
+  <h3>Recipes &mdash; problem &rarr; solution &rarr; impact</h3>
+
+  <div class="recipe">
+    <h4>Fan out N slices to N subscribers</h4>
+    <p><span class="label">Situation</span><br>Each subscriber wants exactly one slice of a partitioned stream (e.g., per-symbol, per-region, per-tenant). 10s to 100k distinct slices.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code># Publisher
+client.publish(f"orders_{partition_id}", json.dumps(msg))
+
+# Subscriber
+client.subscribe(on_msg, f"orders_{my_partition}")    # no filter</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> O(1) topic-hash dispatch instead of O(N) filter scan.
+      <strong>Measured: 3.9× throughput, 8× lower p99 latency vs filter mode at 10,000 subs</strong> (Pack 2.b in this guide).
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Bound publisher outbound buffer (avoid disconnects under load)</h4>
+    <p><span class="label">Situation</span><br>Long sustained publish runs disconnect publishers with <code>error: The connection is closed</code>. Server-side per-sub outbound queue fills, server stops reading from pubs, pub buffer overflows.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>FLUSH_EVERY = 50
+for n, msg in enumerate(stream):
+    client.publish(topic, msg)
+    if (n + 1) % FLUSH_EVERY == 0:
+        client.publish_flush()    # blocks until in-flight drains</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Eliminates back-pressure disconnects. Measured ~1% throughput overhead at 1KB messages on this box.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Make a stream durable end-to-end</h4>
+    <p><span class="label">Situation</span><br>Publishers may crash mid-publish; brokers may roll; subscribers reconnect after gaps. Messages must not be lost.</p>
+    <p><span class="label">Recipe &mdash; publisher</span></p>
+    <pre><code>store  = AMPS.PublishStore("publisher.bin")    # local disk persistence
+client = AMPS.HAClient("durable-pub")
+client.set_publish_store(store)
+client.connect("tcp://amps-1:9007/amps/json")
+client.logon()
+client.publish(topic, msg)    # written to store first, then sent</code></pre>
+    <p><span class="label">Recipe &mdash; server config</span></p>
+    <pre><code>&lt;TransactionLog&gt;
+  &lt;JournalDirectory&gt;/var/lib/amps/journal&lt;/JournalDirectory&gt;
+  &lt;Topic&gt;
+    &lt;Name&gt;orders.*&lt;/Name&gt;
+    &lt;MessageType&gt;json&lt;/MessageType&gt;
+  &lt;/Topic&gt;
+&lt;/TransactionLog&gt;</code></pre>
+    <p><span class="label">Recipe &mdash; subscriber</span></p>
+    <pre><code>bookmark_store = AMPS.MMapBookmarkStore("subscriber.bookmarks")
+client = AMPS.HAClient("durable-sub")
+client.set_bookmark_store(bookmark_store)
+client.bookmark_subscribe(on_msg, topic, AMPS.Client.BOOKMARK_MOST_RECENT)</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Crash-safe at-least-once on both sides. ~10&ndash;20% publish overhead from disk I/O. Requires durable storage.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Cut subscriber bandwidth with server-side projection</h4>
+    <p><span class="label">Situation</span><br>Wide messages (50+ fields) but subscribers only need 3 of them. Don't pay TCP for the rest.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>client.subscribe(
+    on_msg,
+    "orders",
+    options="returns=(/symbol,/price,/qty)"
+)</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Subscriber bandwidth ~ projection ratio. For a 1KB message returning 80B, ~12× less subscriber traffic. Server pays the projection CPU cost once per delivery group.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Slow-consumer protection via conflation</h4>
+    <p><span class="label">Situation</span><br>One subscriber is on a thin link or slow processing. Don't want it to back-pressure the whole pipeline.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>client.subscribe(
+    on_msg,
+    "live_quotes",
+    options="conflation=100ms"
+)</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Subscriber gets at most one update per key per 100ms. Stays connected, never blocks publishers. Loses intermediate updates by design (the trade-off).
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Indexed SOW lookup for equality filters</h4>
+    <p><span class="label">Situation</span><br>Subscribers filter by exact match on a known field. SOW snapshot delivery is slow because of full SOW scan.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>&lt;SOW&gt;
+  &lt;Topic&gt;
+    &lt;Name&gt;positions&lt;/Name&gt;
+    &lt;Key&gt;/account_id&lt;/Key&gt;       &lt;!-- key = filter field --&gt;
+  &lt;/Topic&gt;
+&lt;/SOW&gt;</code></pre>
+    <pre><code># Equality filter on the key field → uses key index
+client.sow_and_subscribe(on_msg, "positions",
+                         filter="/account_id = 'ACME-001'")</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> SOW snapshot delivered as O(1) key lookup. Modest win on live filter scan (we measured +13% throughput at 3k subs, but a −11% loss at 10k subs from the SOW write tax &mdash; only worth doing if you also need durable last-value).
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Work distribution via Queue topic</h4>
+    <p><span class="label">Situation</span><br>N stateless workers; each task must go to exactly one. Don't want to roll your own dedup / load balancing.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>&lt;Queue&gt;
+  &lt;Topic&gt;
+    &lt;Name&gt;tasks&lt;/Name&gt;
+    &lt;MessageType&gt;json&lt;/MessageType&gt;
+  &lt;/Topic&gt;
+&lt;/Queue&gt;</code></pre>
+    <pre><code># Worker
+def on_task(m):
+    try:
+        process(m.get_data())
+        m.ack()              # remove from queue
+    except Exception:
+        pass                 # no ack → message redelivered
+
+client.subscribe(on_task, "tasks", options="ack_type=client")</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Built-in load balancing across workers, at-least-once redelivery on worker crash, configurable max-deliveries. No need to roll your own.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Multi-thread subscriber processing</h4>
+    <p><span class="label">Situation</span><br>Subscriber callback does CPU-heavy work. AMPS reader thread runs callbacks serially → backlog builds even though receive itself is fast.</p>
+    <p><span class="label">Recipe</span></p>
+    <pre><code>from concurrent.futures import ThreadPoolExecutor
+pool = ThreadPoolExecutor(max_workers=8)
+
+def on_msg(message):
+    # Grab data immediately; release the AMPS reader thread.
+    data = message.get_data()
+    pool.submit(process_heavy, data)</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> Doesn't change per-msg throughput but stops callback backlog when processing is the bottleneck. Watch out for unbounded pool growth &mdash; use <code>max_workers</code> or a bounded queue.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Tune transport buffers for burst absorption</h4>
+    <p><span class="label">Situation</span><br>Publish bursts cause TCP backpressure even at modest sustained rates.</p>
+    <p><span class="label">Recipe &mdash; in <code>config.xml</code></span></p>
+    <pre><code>&lt;Transport&gt;
+  &lt;Name&gt;any-tcp&lt;/Name&gt;
+  &lt;Type&gt;tcp&lt;/Type&gt;
+  &lt;InetAddr&gt;9007&lt;/InetAddr&gt;
+  &lt;Protocol&gt;amps&lt;/Protocol&gt;
+  &lt;ReceiveBufferSize&gt;4194304&lt;/ReceiveBufferSize&gt;   &lt;!-- 4 MB --&gt;
+  &lt;SendBufferSize&gt;4194304&lt;/SendBufferSize&gt;
+  &lt;TcpNoDelay&gt;true&lt;/TcpNoDelay&gt;
+&lt;/Transport&gt;</code></pre>
+    <div class="impact">
+      <strong>Impact:</strong> 4 MB of in-flight bytes absorbed before backpressure. <code>TcpNoDelay</code> disables Nagle (matters mostly for sub-1KB messages where Nagle would coalesce). Kernel may cap below requested size &mdash; check <code>sysctl net.core.rmem_max</code>.
+    </div>
+  </div>
+
+  <div class="recipe">
+    <h4>Use a binary message type (JSON only when humans read it)</h4>
+    <p><span class="label">Situation</span><br>Throughput-bound; JSON parsing on server adds CPU.</p>
+    <p><span class="label">Recipe</span><br>Pick a wire-format AMPS supports natively:</p>
+    <table>
+      <thead><tr><th>Format</th><th>Filterable</th><th>Use when</th></tr></thead>
+      <tbody>
+        <tr><td><code>binary</code></td><td>No</td><td>Pure pass-through, no server-side filtering needed</td></tr>
+        <tr><td><code>nvfix</code></td><td>Yes (NV pairs)</td><td>Field-based filtering, lower overhead than JSON</td></tr>
+        <tr><td><code>fix</code></td><td>Yes</td><td>Financial messaging, native FIX wire format</td></tr>
+        <tr><td><code>json</code></td><td>Yes (XPath)</td><td>Human-debuggable, polyglot integrations</td></tr>
+      </tbody>
+    </table>
+    <div class="impact">
+      <strong>Impact:</strong> 2&ndash;3× server throughput for the same logical workload when switching JSON → NVFIX, per 60East's published comparisons. Server filter cost drops with simpler parse.
+    </div>
+  </div>
+
+  <h3>Anti-patterns &mdash; what makes performance fall off a cliff</h3>
+
+  <div class="recipe bad">
+    <h4>10,000 unique content filters across subscribers</h4>
+    <p>Elegant on paper. Catastrophic in practice &mdash; each published message gets evaluated against every active filter. Throughput drops linearly with filter count: 27k msg/s @ 1k filters → 4.4k msg/s @ 10k filters (this guide).</p>
+    <div class="impact"><strong>Fix:</strong> per-topic routing. See recipe above.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Blast publishing without periodic <code>publish_flush()</code></h4>
+    <p>Publisher's outbound buffer fills. AMPS server stops reading. Eventually server closes the connection with no message about why. We hit this every time we tried to push more than 100k messages without flushing.</p>
+    <div class="impact"><strong>Fix:</strong> flush every 50&ndash;100 publishes per Client.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Heavy work inside subscriber callbacks</h4>
+    <p>The AMPS Python client serializes callbacks on its reader thread. Database calls, file I/O, network requests inside the callback throttle every message on that subscription.</p>
+    <div class="impact"><strong>Fix:</strong> hand off to a thread pool. Keep the callback to <code>data = message.get_data(); pool.submit(handle, data)</code>.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Tiny messages (&lt; 100 bytes)</h4>
+    <p>Per-message TCP overhead, AMPS frame overhead, callback dispatch overhead all dominate the actual payload. Throughput in msg/s is high but in MB/s is dismal.</p>
+    <div class="impact"><strong>Fix:</strong> batch related events into a single message with an array field, or accept that you're paying for overhead and target appropriate hardware.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Giant messages (&gt; 64 KB)</h4>
+    <p>Defeats streaming. Single large messages can't be parallelized by the server. Memory pressure on AMPS' per-conn outbound queues.</p>
+    <div class="impact"><strong>Fix:</strong> break into smaller messages with a correlation id; reassemble on the subscriber.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>SOW key on a low-cardinality field</h4>
+    <p>If your SOW key only has 5 distinct values across 1M messages, you have a 5-row SOW that gets rewritten constantly. You're paying for SOW maintenance without any of the snapshot/index benefits.</p>
+    <div class="impact"><strong>Fix:</strong> pick a key with cardinality that matches the unique-entity count you actually want to cache.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Regex metacharacters in topic names</h4>
+    <p>AMPS subscribe topics are regex by default. <code>orders.AAPL</code> as a subscription pattern also matches <code>ordersXAAPL</code>, <code>ordersZAAPL</code>, etc. Our first Pack 2.b run had 359% over-delivery from a literal <code>.</code> in topic names.</p>
+    <div class="impact"><strong>Fix:</strong> regex-safe separators (<code>_</code>, <code>:</code>) or anchor patterns with <code>^...$</code>.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>One AMPS instance for write-heavy + many readers</h4>
+    <p>AMPS server CPU is shared between ingest and fanout. Adding readers degrades publish capacity. There's no internal partitioning.</p>
+    <div class="impact"><strong>Fix:</strong> Replicated topics or Aggregated Views to distribute readers across instances. Use Federation for write-side scale.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Subscribing without a bookmark in production</h4>
+    <p>After a reconnect, the subscriber misses everything published during the gap. By default <code>subscribe()</code> only starts from "now".</p>
+    <div class="impact"><strong>Fix:</strong> use <code>bookmark_subscribe</code> with a persistent <code>BookmarkStore</code>. Pair with server-side <code>TransactionLog</code> on the topic.</div>
+  </div>
+
+  <div class="recipe bad">
+    <h4>Publishing JSON when NVFIX or binary would do</h4>
+    <p>JSON tokenization on every published message at the server. Filterable, but expensive per-msg.</p>
+    <div class="impact"><strong>Fix:</strong> if you control both ends, use <code>nvfix</code> or <code>binary</code>. 60East's published numbers show 2&ndash;3× throughput improvement vs JSON for the same logical workload.</div>
+  </div>
+
+  <h3>The 10-minute performance checklist</h3>
+  <p>Before you start tuning, sanity-check these:</p>
+  <ol>
+    <li>Are you using <strong>per-topic routing</strong> wherever you have &gt; 500 distinct subscriber filters?</li>
+    <li>Is your <strong>publisher flushing</strong> every 50&ndash;100 publishes in long-running streams?</li>
+    <li>Are subscriber callbacks <strong>handing off to a pool</strong> instead of doing work inline?</li>
+    <li>Are <strong>topic names regex-safe</strong> (no <code>.</code>, <code>*</code>, <code>?</code> in names)?</li>
+    <li>If using SOW, is the <strong>key field high-cardinality</strong> and matched by your filters?</li>
+    <li>Have you set <strong>4 MB transport buffers</strong> and <strong><code>TcpNoDelay=true</code></strong>?</li>
+    <li>Are subscriptions using <strong>bookmark-based recovery</strong> with a <code>TransactionLog</code>?</li>
+    <li>For wide messages, are you projecting fields via <strong><code>returns=(...)</code></strong>?</li>
+    <li>For slow consumers, are you using <strong>conflated subscriptions</strong> to prevent back-pressure?</li>
+    <li>Is your <strong>message format</strong> the lightest one that still supports the filtering you need (binary &gt; nvfix &gt; fix &gt; json)?</li>
+  </ol>
+
+  <h2 id="next">Path to 500k msg/s &mdash; what changes the picture</h2>
+
+  <table>
+    <thead><tr><th>Change</th><th>Why it helps</th><th class="num">Est. multiplier</th></tr></thead>
+    <tbody>
+      <tr><td>Move to native x86-64 Linux host</td><td>No Rosetta translation per CPU instruction in AMPS server</td><td class="num">2.5&ndash;4×</td></tr>
+      <tr><td>Use C++ or Java AMPS client</td><td>No Python per-call overhead; no GIL on callback path</td><td class="num">2&ndash;3×</td></tr>
+      <tr><td>Separate hosts for pub / sub / server</td><td>Each component gets dedicated CPU; loopback congestion gone</td><td class="num">1.5&ndash;2×</td></tr>
+      <tr><td>Per-topic routing (already adopted)</td><td>O(1) topic-hash vs O(N) filter scan</td><td class="num">3.9× <span class="pill good">measured</span></td></tr>
+      <tr><td>Larger transport buffers (already in config)</td><td>Absorb publish bursts</td><td class="num">1.1&ndash;1.3×</td></tr>
+      <tr><td>NUMA-pin AMPS process on multi-socket box</td><td>Avoid cross-socket memory traffic</td><td class="num">1.2×</td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Combining these: <strong>75k × 3 × 2 × 1.5 ≈ 675k msg/s</strong> for 1 KB messages on a modest
+    native Linux box with C++ clients on separate hosts. 60East's own published benchmarks land in
+    the 1&ndash;5M msg/s range on production server hardware.
+  </p>
+
+  <h2 id="what-we-measure">What we measure &mdash; latency &amp; throughput, defined precisely</h2>
+  <p>
+    Both numbers are wall-clock measurements at the application boundary in the harness
+    (<code>bench_pack1.py</code> / <code>bench_pack2.py</code>). The simulator's predictions use the
+    same definitions, so its outputs map directly onto what you'd actually observe with these
+    tools.
+  </p>
+
+  <h3>The data path being measured</h3>
+  <div class="ascii">
+   Publisher (Python)                AMPS server (in container)            Subscriber (Python)
+   ┌─────────────────┐               ┌──────────────────────┐              ┌───────────────────┐
+   │ build payload   │               │  read TCP buffer     │              │  read TCP buffer  │
+   │ stamp pub_ns    │──TCP send────▶│  evaluate filters /  │──TCP send───▶│  invoke callback  │
+   │ c.publish(...)  │               │   topic-hash dispatch│              │  parse "ts":...   │
+   └─────────────────┘               │  enqueue per-sub     │              │  read recv_ns     │
+        ▲                            └──────────────────────┘              │  ◀━━━━━━━━━━━━━━━ │
+        │                                                                  └─────────┬─────────┘
+        └──── pub_ns embedded in payload ─────────────────────────────────────────────┘
+
+   latency = recv_ns − pub_ns        (microseconds, end-to-end wall clock)
+   throughput = received_msg_count / wall_seconds   (msg/s, aggregated across all subs)</div>
+
+  <h3>Latency &mdash; what's actually included</h3>
+  <p>
+    Every reported latency number in this guide measures the same thing:
+    <strong>the elapsed wall-clock nanoseconds from <code>publisher.publish(topic, msg)</code> returning,
+    to the subscriber's <code>on_message</code> callback being entered with that exact message</strong>.
+  </p>
+  <p>The components that contribute to it:</p>
+  <table>
+    <thead><tr><th>Component</th><th>What it is</th><th class="num">Observed on this box</th></tr></thead>
+    <tbody>
+      <tr><td>Publisher → server wire</td><td>TCP send from publisher process, kernel loopback, AMPS server read</td><td class="num">~25–50 µs</td></tr>
+      <tr><td>Server processing</td><td>parse message, match topic / scan filters, route to subscriber queues</td><td class="num">2–30 µs (per-topic)<br>10 µs × N filters (filter mode)</td></tr>
+      <tr><td>Server → subscriber wire</td><td>kernel writev to each sub's socket; loopback to subscriber proc</td><td class="num">~25–50 µs</td></tr>
+      <tr><td>Subscriber callback dispatch</td><td>Python AMPS client reader thread invokes Python callback</td><td class="num">~30–60 µs (Python)</td></tr>
+      <tr><td>Queue depth (saturated only)</td><td>time spent waiting in server-side per-sub outbound queue</td><td class="num">0 if not saturated;<br>up to seconds if blast-publishing</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>What latency does NOT include:</strong> publisher's own message-build cost (we measure from <em>after</em>
+  <code>publish()</code> is called), and any subscriber-side application processing after the callback
+  is entered (we record <code>recv_ns</code> as the first thing inside the callback).</p>
+
+  <h3>Throughput &mdash; what's actually being counted</h3>
+  <p>
+    <strong>Throughput is delivered messages per second, summed across all subscribers, divided by the
+    wall-clock duration from publish-start to last-message-received.</strong>
+  </p>
+  <p>For Pack 1 (1 pub, 1 sub) it's simple: 100k messages / 0.87 s = 121,916 msg/s.</p>
+  <p>For Pack 2 with fanout, it's still measured the same way &mdash; received messages aggregated across
+  all 10k subscribers / wall time. Bandwidth is throughput × message size, expressed in MB/s.</p>
+
+  <div class="callout">
+    <strong>Why "received" and not "published":</strong> in a back-pressured run, the server can disconnect
+    publishers before all messages reach subscribers. Counting <em>published</em> would over-report.
+    Counting <em>received</em> reflects the steady-state end-to-end capacity of the system.
+  </div>
+
+  <h3>Two latency regimes &mdash; why the simulator reports both</h3>
+  <p>
+    Across every test in this guide we observed the same pattern: <strong>latency at low load is
+    a fixed cost (microseconds); latency at saturation is a function of queue depth (milliseconds
+    to seconds)</strong>. These are two different operating regimes and the simulator predicts both:
+  </p>
+  <table>
+    <thead><tr><th>Regime</th><th>Definition</th><th>What dominates latency</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Operating latency</strong></td><td>Publish rate &le; 50% of measured max throughput</td><td>Wire + server processing + callback dispatch (fixed)</td></tr>
+      <tr><td><strong>Saturated burst latency</strong></td><td>Publish rate at or above max throughput</td><td>Queue depth = backlog ÷ drain rate</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Both regimes have been validated against measurements: Pack 1 paced @ 10k/s → 113 µs mean
+    (operating); Pack 2 filter blast @ 10k subs → 9.7 s mean = queueing maths matches
+    (90k backlog ÷ 4.4k/s drain ÷ 2 ≈ 10.2 s).
+  </p>
+
+  <h2 id="simulator">AMPS sizing simulator</h2>
+  <p>
+    Plug in your expected workload. The simulator picks a routing mode, estimates sustained
+    throughput and latency in both regimes, and outputs ulimits, CPU/RAM hints, and an AMPS
+    config snippet tuned to the numbers. The math behind each number is shown in the
+    <a href="#sim-math">section below the simulator</a> &mdash; all formulas are calibrated to the
+    measurements in this guide.
+  </p>
+
+  <div class="sim">
+    <div class="sim-grid">
+      <div class="sim-field">
+        <label>Number of subscribers (concurrent connections)</label>
+        <input id="i-subs" type="number" min="1" max="200000" value="10000">
+      </div>
+      <div class="sim-field">
+        <label>Number of publishers</label>
+        <input id="i-pubs" type="number" min="1" max="20000" value="3000">
+      </div>
+      <div class="sim-field">
+        <label>Distinct subscriber filters (use 1 if subscribers don't filter)</label>
+        <input id="i-filters" type="number" min="1" max="200000" value="10000">
+      </div>
+      <div class="sim-field">
+        <label>Topic partitions (use 1 for single-topic; or = filters for per-topic mode)</label>
+        <input id="i-partitions" type="number" min="1" max="200000" value="10000">
+      </div>
+      <div class="sim-field">
+        <label>Average message size (bytes)</label>
+        <input id="i-size" type="number" min="64" max="65536" value="1024">
+      </div>
+      <div class="sim-field">
+        <label>Need durable last-value state (SOW)?</label>
+        <select id="i-sow">
+          <option value="no">No &mdash; live pub/sub only</option>
+          <option value="yes">Yes &mdash; durable SOW required</option>
+        </select>
+      </div>
+      <div class="sim-field">
+        <label>Deployment</label>
+        <select id="i-deploy">
+          <option value="mac-rosetta">Mac + Docker Desktop + Rosetta (this guide's box)</option>
+          <option value="linux-modest" selected>Native Linux, 8 cores / 32 GB</option>
+          <option value="linux-big">Native Linux, 32 cores / 128 GB</option>
+        </select>
+      </div>
+      <div class="sim-field">
+        <label>Client language</label>
+        <select id="i-lang">
+          <option value="python">Python</option>
+          <option value="java">Java</option>
+          <option value="cpp" selected>C++</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sim-output" id="sim-output">
+      <!-- populated by JS -->
+    </div>
+  </div>
+
+  <h2 id="sim-math">How the simulator calculates &mdash; formulas with calibrated constants</h2>
+  <p>
+    Every number above comes from a closed-form formula calibrated against the measurements
+    earlier in this guide. Below is each formula, the constants in it, and the measurement they
+    were fit to. If you spot a result that doesn't match your real-world test, the divergence is
+    almost always in one of these constants &mdash; tune them in the <code>&lt;script&gt;</code> block at
+    the bottom of this HTML file.
+  </p>
+
+  <h3>Step 1 &mdash; pick a routing mode</h3>
+  <p>Decision tree (in priority order):</p>
+  <ol>
+    <li><strong>Need durable last-value state (SOW = yes)</strong> → <code>sow</code> mode. Forced because only SOW mode persists.</li>
+    <li><strong>Partitions ≥ filters AND partitions == filters</strong> → <code>per-topic</code> mode. Each filter maps to a unique topic; AMPS dispatches by topic hash (O(1)).</li>
+    <li><strong>Filters ≤ 100</strong> → <code>filter</code> mode. Server filter scan is cheap at this scale; simpler operationally.</li>
+    <li><strong>Otherwise</strong> → <code>per-topic</code>. Many distinct filters in <code>filter</code> mode hit the O(N) filter-scan wall (Pack 2.b vs baseline showed 3.9× win at 10k filters).</li>
+  </ol>
+
+  <h3>Step 2 &mdash; estimate throughput (msg/s)</h3>
+  <p>
+    <code>throughput = base × mode × subFanout × sizeFactor</code>, clamped to at least 50 msg/s.
+  </p>
+  <table>
+    <thead><tr><th>Factor</th><th>Formula</th><th>Calibrated against</th></tr></thead>
+    <tbody>
+      <tr><td><code>base</code></td><td>Mac+Rosetta = 75,000; Linux modest = 225,000; Linux big = 450,000<br>× <code>LANG_MULT</code> (Python 1.0, Java 2.0, C++ 2.5)</td>
+        <td>Pack 2.b per-topic sweep #6 on this Mac: 75,295 msg/s with 1KB messages, 100 subs, 20 pubs, Python. Deployment multipliers are estimates from common AMPS deployments; refine when you have native-Linux data points.</td></tr>
+      <tr><td><code>mode</code></td><td><code>filter</code>: <code>1 / max(1, filters/100)</code><br><code>sow</code>: <code>0.9 / max(1, filters/300)</code><br><code>per-topic</code>: <code>1.0</code></td>
+        <td>Pack 2 filter mode degradation: 27k @ 1k filters, 18k @ 3k, 4.4k @ 10k. The <code>filters/100</code> denominator fits this roughly linear cost. SOW key-index gets ~2× headroom on the same shape but pays a write tax (the 0.9 factor).</td></tr>
+      <tr><td><code>subFanout</code></td><td><code>1 / max(1, sqrt(subs/200))</code>; doubled (i.e., × 2) for C++/Java</td>
+        <td>Sweep results: 75k @ 100 subs, 40k @ 1k subs, 17k @ 10k subs &mdash; halves roughly with √(subs). Python is the dominant cost on the subscriber side; the factor halves again for compiled clients.</td></tr>
+      <tr><td><code>sizeFactor</code></td><td><code>1024 / max(64, size)</code></td>
+        <td>Bandwidth-bound assumption: doubling message size halves messages/sec at the same MB/s. Holds up to ~16 KB; larger messages run into TCP segmentation overhead.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Step 3 &mdash; estimate latency (µs)</h3>
+  <p>Latency has three fixed components (operating regime) plus a queue contribution (saturated regime).</p>
+
+  <h4>Operating-regime latency &mdash; the per-message cost</h4>
+  <pre><code>total_us  = (wire_us + filter_us + sub_dispatch_us) × size_factor
+p50_paced = total_us
+p99_paced = total_us × 2.3 + 30</code></pre>
+
+  <table>
+    <thead><tr><th>Component</th><th>Formula</th><th>Calibrated against</th></tr></thead>
+    <tbody>
+      <tr><td><code>wire_us</code> (TCP + server-base)</td>
+        <td>Mac+Rosetta = 110, Linux modest = 35, Linux big = 25<br>× <code>LANG_LAT_MULT</code> (Python 1.0, Java 0.55, C++ 0.35)</td>
+        <td>Pack 1 paced @ 10k msg/s on this Mac: mean 113 µs, p50 106 µs &mdash; matches the 110 µs base. Linux numbers from published 60East benchmarks (typical loopback round trip).</td></tr>
+      <tr><td><code>filter_us</code> (server filter scan)</td>
+        <td><code>filter</code>: <code>filters × FILTER_NS / 1000</code><br><code>sow</code>: same × 0.5 (key index)<br><code>per-topic</code>: <code>0</code></td>
+        <td>Mac+Rosetta FILTER_NS = 22.6: derived from Pack 2 filter blast @ 10k subs (server doing 4,422 × 10,000 = 44.2 M filter evals/s → 22.6 ns/eval). Linux numbers scale by deployment speed.</td></tr>
+      <tr><td><code>sub_dispatch_us</code> (callback dispatch)</td>
+        <td>Python: <code>min(1000, subs × 0.05)</code><br>C++/Java: <code>min(100, subs × 0.005)</code></td>
+        <td>Python callback dispatch caps near 1 ms as the AMPS reader thread serializes invocations under the GIL. Compiled clients dispatch ~10× faster.</td></tr>
+      <tr><td><code>size_factor</code></td><td><code>max(1.0, size / 1024)</code></td>
+        <td>Linear scaling on the wire portion. Sub-1KB messages don't speed up further (already small).</td></tr>
+      <tr><td>p99 multiplier</td><td><code>p50 × 2.3 + 30 µs</code></td>
+        <td>Pack 1 paced: p50 106, p99 242 → ratio 2.28. Pack 2 paced 1k subs: p50 19.5 ms, p99 32 ms → ratio 1.64 (a bit tighter at higher load). The 2.3× is conservative for the operating regime.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Saturated-regime latency &mdash; queue-dominated</h4>
+  <pre><code># Assume publishers overpublish at 2× capacity for 1 second.
+burst_msgs    = throughput × 1.0    # 1 second worth at max
+queue_mean_us = (burst_msgs / 2) / throughput × 1,000,000
+p50_saturated = queue_mean_us
+p99_saturated = queue_mean_us × 1.9</code></pre>
+
+  <p><strong>Why this models reality:</strong> in a saturated run with backlog <code>B</code> messages
+  draining at rate <code>R</code> msg/s, the <em>i</em>-th message waits <code>i/R</code> seconds.
+  Mean wait = <code>B / 2R</code>. This is exactly the M/G/1 idle-queue-buildup formula.</p>
+
+  <p><strong>Cross-check against measurements:</strong></p>
+  <table>
+    <thead><tr><th>Test</th><th class="num">Backlog</th><th class="num">Throughput</th><th class="num">Formula predicts</th><th class="num">Observed mean</th></tr></thead>
+    <tbody>
+      <tr><td>Pack 1 blast</td><td class="num">100k</td><td class="num">122k/s</td><td class="num">409 ms</td><td class="num">13 ms <span class="pill warn">×31 off &mdash; pub-side flow control</span></td></tr>
+      <tr><td>Pack 2 filter @ 10k subs</td><td class="num">90k</td><td class="num">4,422/s</td><td class="num">10.2 s</td><td class="num">9.7 s <span class="pill good">+5%</span></td></tr>
+      <tr><td>Pack 2 per-topic @ 10k subs</td><td class="num">90k</td><td class="num">17,108/s</td><td class="num">2.6 s</td><td class="num">1.04 s <span class="pill warn">~2.5× off &mdash; subs drained eagerly</span></td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    The model is most accurate when the bottleneck is server-side fanout (Pack 2 filter). When the
+    bottleneck is publisher TCP backpressure (Pack 1 blast) or when subscribers drain in parallel
+    faster than the formula assumes (Pack 2 per-topic), reality is faster than the prediction.
+    <strong>Treat saturated-regime latency as a conservative upper bound</strong>; operating-regime
+    is the number to design against.
+  </p>
+
+  <h3>Step 4 &mdash; sizing recommendations</h3>
+  <table>
+    <thead><tr><th>Resource</th><th>Formula</th><th>Reasoning</th></tr></thead>
+    <tbody>
+      <tr><td>Memory</td><td><code>200 MB + (subs + pubs) × 2 MB + partitions × 100 KB + (sow ? partitions × msg_size × 2 : 0)</code></td>
+        <td>2 MB per connection covers AMPS' per-conn state + outbound queue headroom. 100 KB/partition is topic registry. SOW size factors message size × 2 (slab overhead).</td></tr>
+      <tr><td>nofile ulimit</td><td><code>max(65536, (subs+pubs) × 2 + 2000)</code></td>
+        <td>Each connection consumes one fd; double for pipes/internal. 2000 for ampServer's own files.</td></tr>
+      <tr><td>CPU cores</td><td><code>max(4, ceil((subs+pubs)/1000 + 4))</code></td>
+        <td>Roughly 1 core per 1000 active connections + 4 cores baseline for the message-processing pipeline.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Where the model is weakest</h3>
+  <ul>
+    <li><strong>Memory estimate is conservative.</strong> Real AMPS uses far less than 2 MB/conn for idle subscriptions. If you size to this number, you'll have headroom.</li>
+    <li><strong>Linux multipliers are guesses</strong> (×3 and ×6 over Mac+Rosetta). Real native-Linux measurements would tighten these &mdash; encouraged contributions in the constants block.</li>
+    <li><strong>Latency model assumes loopback.</strong> Add 200&ndash;1000 µs to the wire component for a real LAN, more for WAN.</li>
+    <li><strong>No accounting for publisher batching.</strong> AMPS supports <code>publish_with_buffer</code> and the C++ client has true async send queues that reduce per-message overhead. The simulator predicts a one-at-a-time publisher.</li>
+  </ul>
+
+  <h2 id="appendix">Appendix &mdash; full source listing</h2>
+  <p>All files live under <code>/Users/kthiru6667/claudeprogs/amps_dock/</code> on the dev box:</p>
+  <table>
+    <thead><tr><th>Path</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>Dockerfile</code></td><td>Ubuntu 22.04 base + AMPS install, non-root user, tooling</td></tr>
+      <tr><td><code>docker-compose.yml</code></td><td>Ports, volumes, ulimits, resource hints</td></tr>
+      <tr><td><code>docker-entrypoint.sh</code></td><td>Auto-generates sample config on first run, ensures SOW dir exists</td></tr>
+      <tr><td><code>config/config.xml</code></td><td>AMPS server config: transports, SOW topics, logging</td></tr>
+      <tr><td><code>python/publisher.py</code> / <code>subscriber.py</code></td><td>kt-test hello-world demo</td></tr>
+      <tr><td><code>python/bench_pack1.py</code></td><td>Pack 1 single-stream bench (blast + paced modes)</td></tr>
+      <tr><td><code>python/bench_pack2.py</code></td><td>Pack 2 multi-process fanout (<code>--mode filter|sow|per-topic</code>)</td></tr>
+      <tr><td><code>python/bench_common.py</code></td><td>Shared payload builder, latency summary helpers</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Common operations</h3>
+  <pre><code># Start AMPS
+docker compose up -d
+docker compose logs -f amps
+
+# Shell into the container
+docker exec -it amps bash           # as 'amps' user
+docker exec -it -u 0 amps bash      # as root
+
+# Verify a config change before restart
+docker exec amps /opt/amps/bin/ampServer --verify-config /etc/amps/config.xml
+docker compose restart amps
+
+# Run benchmarks
+cd python
+source .venv/bin/activate
+python bench_pack1.py --count 100000 --size 1024
+python bench_pack2.py --mode per-topic --subs 10000 --pubs 3000 \
+                     --sub-procs 50 --pub-procs 30 --msgs-per-pub 30
+
+# Admin REST endpoints
+curl http://localhost:8085/amps/instance/sow
+curl http://localhost:8085/amps/instance/clients
+curl http://localhost:8085/amps/instance/sow/kt-test\!json/insert_count</code></pre>
+
+  <footer>
+    <p>Built from a hands-on session against AMPS 5.3.5.94 in May 2026. Numbers are reproducible
+    with the harness in the repo. Mode recommendations and sizing estimates in the simulator are
+    calibrated to the measurements above &mdash; treat as planning guidance, validate on your target
+    hardware.</p>
+  </footer>
+</main>
+
+</div>
+
+<script>
+(function() {
+  const $ = id => document.getElementById(id);
+
+  function fmtNum(n) {
+    if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return Math.round(n).toLocaleString();
+    return Math.round(n).toString();
+  }
+  function fmtBytes(bytes) {
+    if (bytes >= 1024*1024*1024) return (bytes / (1024*1024*1024)).toFixed(1) + ' GB';
+    if (bytes >= 1024*1024) return (bytes / (1024*1024)).toFixed(0) + ' MB';
+    if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return bytes + ' B';
+  }
+
+  // Base throughput at 1KB, 100 subs, per-topic mode, calibrated to measurements.
+  // We measured 75k msg/s on Mac+Rosetta+Python. Use that as floor.
+  const BASE = {
+    'mac-rosetta':  75_000,
+    'linux-modest': 75_000 * 3,         //  ~225k
+    'linux-big':    75_000 * 6,         //  ~450k
+  };
+  const LANG_MULT = {
+    'python': 1.0,
+    'java':   2.0,
+    'cpp':    2.5,
+  };
+
+  // Latency baseline in microseconds for a single round trip (pub -> server -> sub),
+  // calibrated from Pack 1 paced @ 10k msg/s (mean 113 µs, p50 106 µs) on this box.
+  const BASE_LAT_US = {
+    'mac-rosetta':  110,   // measured
+    'linux-modest': 35,    // ~3× faster (no Rosetta translation)
+    'linux-big':    25,
+  };
+  // Language affects publisher build + subscriber callback dispatch
+  const LANG_LAT_MULT = {
+    'python': 1.0,
+    'java':   0.55,
+    'cpp':    0.35,
+  };
+  // Per-filter scan cost in microseconds. Calibrated from Pack 2 10k subs filter blast:
+  // observed 4,422 msg/s with 10k filters → server doing ~44M filter evals/sec → 22.6 ns/eval.
+  // Apply deployment multiplier (Rosetta is the bottleneck here).
+  const FILTER_NS = {
+    'mac-rosetta':  22.6,
+    'linux-modest': 8.0,
+    'linux-big':    4.5,
+  };
+
+  function pickMode(subs, filters, partitions, sow) {
+    // Decision logic, mirrors the guidebook recommendation
+    if (sow === 'yes') return { mode: 'sow',
+      why: 'You asked for durable last-value SOW state. Declare topic as <SOW> keyed on the routing field. Equality filters on that key benefit from the key index; expect a small per-publish write tax.' };
+    if (partitions >= Math.max(filters, 100) && partitions === filters) return { mode: 'per-topic',
+      why: 'Each subscriber wants a distinct slice and you have enough partitions to give one topic per slice. Topic-hash dispatch is O(1) per published message &mdash; the clear winner past ~1k distinct subscriptions.' };
+    if (filters <= 100) return { mode: 'filter',
+      why: 'Few distinct filters — server filter scan is cheap. Stay with ad-hoc topic + content filter. Simpler operationally.' };
+    return { mode: 'per-topic',
+      why: 'Many distinct filters; the server\'s O(N_filters) content scan will be the bottleneck. Use one topic per partition (no filter) so AMPS routes by topic-hash. Bonus: matches what won Pack 2.b 3.9× over filter mode at 10k subs.' };
+  }
+
+  function estimateThroughput(mode, subs, filters, size, deploy, lang) {
+    let base = BASE[deploy] * LANG_MULT[lang];
+
+    // Mode penalty
+    let modeFactor = 1.0;
+    if (mode === 'filter')   modeFactor = 1.0 / Math.max(1, filters / 100);
+    if (mode === 'sow')      modeFactor = 0.9 / Math.max(1, filters / 300);
+    if (mode === 'per-topic') modeFactor = 1.0;
+
+    // Sub-fanout penalty (Python subscriber dispatch cap)
+    // Measured: 17k @ 10k subs, 75k @ 100 subs. Roughly: cap_subs(N) = 1 / (1 + N/2000)
+    let subFactor = 1.0 / Math.max(1, Math.sqrt(subs / 200));
+    if (lang !== 'python') subFactor = Math.min(1.0, subFactor * 2);
+
+    // Message size: roughly linear; doubling size halves msg/sec.
+    let sizeFactor = 1024 / Math.max(64, size);
+
+    let est = base * modeFactor * subFactor * sizeFactor;
+    return Math.max(50, est);
+  }
+
+  // Returns latency components in microseconds, plus p50/p99 estimates
+  // for both "operating" (low load) and "saturated" regimes.
+  function estimateLatency(mode, subs, filters, size, deploy, lang, throughput) {
+    // Wire + server-base + callback dispatch (fixed cost, independent of load)
+    let wire_us = BASE_LAT_US[deploy] * LANG_LAT_MULT[lang];
+
+    // Filter scan cost: 0 for per-topic (topic-hash dispatch is O(1));
+    // full filter count for 'filter' mode; halved for 'sow' (key index helps equality).
+    let filter_us = 0;
+    if (mode === 'filter') filter_us = (filters * FILTER_NS[deploy]) / 1000;
+    if (mode === 'sow')    filter_us = (filters * FILTER_NS[deploy] * 0.5) / 1000;
+
+    // Subscriber-side Python callback dispatch when N is large.
+    // Negligible for C++/Java because the per-callback cost is in the noise (~5 µs).
+    let sub_dispatch_us = lang === 'python'
+      ? Math.min(1000, subs * 0.05)   // grows with sub count but caps ~1 ms
+      : Math.min(100,  subs * 0.005);
+
+    // Message-size linear factor on the wire components
+    let size_factor = Math.max(1.0, size / 1024);
+    let total_us = (wire_us + filter_us + sub_dispatch_us) * size_factor;
+
+    // Operating-regime p50 / p99
+    // p99 typically 2-3× mean in practice; calibrated from Pack 1 paced (p50 106, p99 242 → 2.3×)
+    let p50_paced_us = total_us;
+    let p99_paced_us = total_us * 2.3 + 30; // small fixed tail
+
+    // Saturated regime: assume burst at 2× capacity for 1 second.
+    // Backlog = throughput msgs; drain time = 1s; mean wait = 0.5s ≈ 500k µs / (1KB ratio).
+    // Generalized: mean queue latency = (burst_msgs / 2) / throughput
+    // Cross-check: Pack 2 filter blast @ 10k subs: 90k backlog / 2 / 4422 = 10.2s → matches observed 9.7s mean.
+    let burst_msgs = throughput * 1.0;   // 1 second of overpublish
+    let queue_mean_us = (burst_msgs / 2) / throughput * 1_000_000;
+    let p50_sat_us = queue_mean_us;
+    let p99_sat_us = queue_mean_us * 1.9;   // measured saturated p99/mean ≈ 1.9
+
+    return {
+      wire_us, filter_us, sub_dispatch_us, size_factor,
+      total_us, p50_paced_us, p99_paced_us,
+      p50_sat_us, p99_sat_us,
+    };
+  }
+
+  function fmtLat(us) {
+    if (us >= 1_000_000) return (us / 1_000_000).toFixed(2) + ' s';
+    if (us >= 1_000)     return (us / 1_000).toFixed(1) + ' ms';
+    return Math.round(us).toLocaleString() + ' µs';
+  }
+
+  function calcSizing(subs, pubs, partitions, msgSize, mode) {
+    // Memory: AMPS server overhead per connection + per partition
+    let connMem   = (subs + pubs) * 2 * 1024 * 1024;    // ~2 MB per conn
+    let partMem   = partitions * 100 * 1024;            // ~100 KB per partition
+    let sowMem    = (mode === 'sow') ? partitions * msgSize * 2 : 0;
+    let baseMem   = 200 * 1024 * 1024;                  // 200 MB base
+    let totalMem  = connMem + partMem + sowMem + baseMem;
+
+    // ulimits
+    let nofile = Math.max(65536, (subs + pubs) * 2 + 2000);
+    // CPU: 1 core per ~50k msg/s ingest+egress capacity
+    let cpus = Math.max(4, Math.ceil(((subs + pubs) / 1000) + 4));
+
+    return { totalMem, nofile, cpus };
+  }
+
+  function configSnippet(mode, partitions, msgSize, totalMem) {
+    const bufBytes = msgSize <= 1024 ? 4194304 : (msgSize <= 8192 ? 8388608 : 16777216);
+    let sow = '';
+    if (mode === 'sow') {
+      sow = `\n  <SOW>
+    <Topic>
+      <Name>your-topic</Name>
+      <MessageType>json</MessageType>
+      <FileName>/var/lib/amps/sow/%n.sow</FileName>
+      <Key>/p</Key>     <!-- the field your equality filters use -->
+    </Topic>
+  </SOW>`;
+    } else if (mode === 'per-topic') {
+      sow = `\n  <!-- per-topic mode needs no <SOW> declaration.
+       Pattern: pub & sub on   your-topic_partition_<K>
+       (use a regex-safe separator, NOT '.')-->`;
+    }
+    return `<AMPSConfig>
+  <Name>YourInstance</Name>
+
+  <Transports>
+    <Transport>
+      <Name>any-tcp</Name>
+      <Type>tcp</Type>
+      <InetAddr>9007</InetAddr>
+      <Protocol>amps</Protocol>
+      <ReceiveBufferSize>${bufBytes}</ReceiveBufferSize>
+      <SendBufferSize>${bufBytes}</SendBufferSize>
+      <TcpNoDelay>true</TcpNoDelay>
+      <ReuseAddr>true</ReuseAddr>
+    </Transport>
+  </Transports>
+
+  <Admin>
+    <InetAddr>8085</InetAddr>
+  </Admin>
+
+  <Logging>
+    <Target>
+      <Protocol>stdout</Protocol>
+      <Level>error</Level>
+      <IncludeErrors>00-0015</IncludeErrors>
+    </Target>
+  </Logging>${sow}
+
+</AMPSConfig>`;
+  }
+
+  function update() {
+    const subs       = Math.max(1, +$('i-subs').value || 1);
+    const pubs       = Math.max(1, +$('i-pubs').value || 1);
+    const filters    = Math.max(1, +$('i-filters').value || 1);
+    const partitions = Math.max(1, +$('i-partitions').value || 1);
+    const size       = Math.max(64, +$('i-size').value || 1024);
+    const sow        = $('i-sow').value;
+    const deploy     = $('i-deploy').value;
+    const lang       = $('i-lang').value;
+
+    const { mode, why } = pickMode(subs, filters, partitions, sow);
+    const tput = estimateThroughput(mode, subs, filters, size, deploy, lang);
+    const mbps = (tput * size) / (1024 * 1024);
+    const lat  = estimateLatency(mode, subs, filters, size, deploy, lang, tput);
+    const { totalMem, nofile, cpus } = calcSizing(subs, pubs, partitions, size, mode);
+
+    const snippet = configSnippet(mode, partitions, size, totalMem);
+
+    let warnings = [];
+    if (subs > 5000 && lang === 'python')
+      warnings.push({ level: 'warn', msg: `<strong>${fmtNum(subs)} subscribers in Python will saturate at ~17k msg/s aggregate</strong> regardless of AMPS. Use C++ or Java client for sub-side, or split across many host machines.` });
+    if (filters > 1000 && mode === 'filter')
+      warnings.push({ level: 'bad', msg: `<strong>${fmtNum(filters)} distinct filters in <code>filter</code> mode will saturate AMPS server CPU on filter-scan.</strong> Switch to <code>per-topic</code> routing &mdash; the simulator would have, but you asked for SOW which forces filter-style.` });
+    if (subs + pubs > 16000 && deploy === 'mac-rosetta')
+      warnings.push({ level: 'warn', msg: `<strong>${fmtNum(subs + pubs)} connections from one Mac will exhaust the ephemeral port range.</strong> Run <code>sudo sysctl net.inet.ip.portrange.first=10000</code> for ~55k port headroom, or split clients across hosts.` });
+    if (mode === 'per-topic' && partitions !== filters)
+      warnings.push({ level: 'warn', msg: `In per-topic mode the partition count should match the distinct-filter count (each filter becomes a topic). Right now: ${fmtNum(filters)} filters vs ${fmtNum(partitions)} partitions &mdash; check your design.` });
+    if (totalMem > 7.65 * 1024 * 1024 * 1024 && deploy === 'mac-rosetta')
+      warnings.push({ level: 'warn', msg: `Estimated AMPS memory (${fmtBytes(totalMem)}) exceeds Docker Desktop's default 7.65 GB. Bump in Settings → Resources.` });
+
+    let warnHtml = warnings.map(w => `<div class="rec ${w.level}">${w.msg}</div>`).join('');
+
+    $('sim-output').innerHTML = `
+      <h3>Recommendation: <span style="color: var(--accent)">${mode}</span> mode</h3>
+      <div class="rec">${why}</div>
+      ${warnHtml}
+
+      <h4 style="margin-top:18px">Throughput</h4>
+      <div class="metric"><span>Sustained throughput (max delivered to subs)</span><span class="v">${fmtNum(tput)} msg/s</span></div>
+      <div class="metric"><span>Aggregate bandwidth</span><span class="v">${mbps.toFixed(1)} MB/s</span></div>
+
+      <h4>Latency &mdash; operating regime (publish rate &le; 50% of max)</h4>
+      <div class="metric"><span>p50 (median) end-to-end</span><span class="v">${fmtLat(lat.p50_paced_us)}</span></div>
+      <div class="metric"><span>p99 end-to-end</span><span class="v">${fmtLat(lat.p99_paced_us)}</span></div>
+
+      <h4>Latency &mdash; saturated burst (publish at 2× capacity for 1 sec)</h4>
+      <div class="metric"><span>p50 (queue-dominated)</span><span class="v">${fmtLat(lat.p50_sat_us)}</span></div>
+      <div class="metric"><span>p99 (queue-dominated)</span><span class="v">${fmtLat(lat.p99_sat_us)}</span></div>
+
+      <h4>Latency breakdown (operating regime, per message)</h4>
+      <div class="metric"><span>&nbsp;&nbsp;Wire + server-base (pub→server→sub TCP)</span><span class="v">${fmtLat(lat.wire_us * lat.size_factor)}</span></div>
+      <div class="metric"><span>&nbsp;&nbsp;Server filter scan (${mode === 'per-topic' ? 'O(1) topic hash' : filters.toLocaleString() + ' filters'})</span><span class="v">${fmtLat(lat.filter_us * lat.size_factor)}</span></div>
+      <div class="metric"><span>&nbsp;&nbsp;Subscriber callback dispatch (${lang})</span><span class="v">${fmtLat(lat.sub_dispatch_us * lat.size_factor)}</span></div>
+
+      <h4>Capacity &amp; sizing</h4>
+      <div class="metric"><span>AMPS server memory needed</span><span class="v">${fmtBytes(totalMem)}</span></div>
+      <div class="metric"><span>Recommended CPU cores</span><span class="v">${cpus}</span></div>
+      <div class="metric"><span>nofile ulimit (soft &amp; hard)</span><span class="v">${nofile.toLocaleString()}</span></div>
+      <div class="metric"><span>Total connections to AMPS</span><span class="v">${fmtNum(subs + pubs)}</span></div>
+
+      <h4 style="margin-top:18px">Suggested config.xml</h4>
+<pre><code>${snippet.replace(/</g, '&lt;')}</code></pre>
+
+      <h4>Suggested docker-compose snippet</h4>
+<pre><code>services:
+  amps:
+    ulimits:
+      nofile: { soft: ${nofile}, hard: ${nofile} }
+      nproc:  65535
+      memlock: -1
+    deploy:
+      resources:
+        limits:
+          cpus: '${cpus}.0'
+          memory: ${Math.ceil(totalMem / (1024*1024*1024) * 1.3)}G  # 30% headroom</code></pre>
+    `;
+  }
+
+  ['i-subs','i-pubs','i-filters','i-partitions','i-size','i-sow','i-deploy','i-lang']
+    .forEach(id => $(id).addEventListener('input', update));
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMPS Test Pack Runner</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --bg-elev: #161b22;
+    --bg-elev2: #1d242d;
+    --border: #2a323d;
+    --text: #d7dde5;
+    --text-dim: #8b95a3;
+    --accent: #6cb6ff;
+    --accent-strong: #2f81f7;
+    --good: #56d364;
+    --warn: #d29922;
+    --bad: #f85149;
+    --code-bg: #0b0e12;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+    font-size: 14.5px;
+  }
+  header {
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand {
+    font-weight: 700; font-size: 17px;
+  }
+  .brand span { color: var(--accent); }
+  .conn-pill {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg-elev2); padding: 5px 12px; border-radius: 16px;
+    font-size: 12.5px;
+  }
+  .conn-pill .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim);
+  }
+  .conn-pill .dot.ok { background: var(--good); box-shadow: 0 0 6px var(--good); }
+  .conn-pill .dot.bad { background: var(--bad); }
+
+  nav.tabs {
+    display: flex; gap: 4px; padding: 0 24px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  nav.tabs button {
+    background: none; border: none; color: var(--text-dim);
+    font-family: inherit; font-size: 13.5px; font-weight: 600;
+    padding: 14px 18px; cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+  nav.tabs button:hover { color: var(--text); }
+  nav.tabs button.active {
+    color: var(--accent); border-bottom-color: var(--accent);
+  }
+  nav.tabs button .num {
+    display: inline-block; width: 18px; height: 18px; line-height: 18px;
+    text-align: center; border-radius: 50%; background: var(--bg-elev2);
+    font-size: 11px; margin-right: 6px; color: var(--text-dim);
+  }
+  nav.tabs button.active .num { background: var(--accent); color: var(--bg); }
+
+  main {
+    padding: 28px;
+    max-width: 1100px; margin: 0 auto;
+  }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  section.tab h2 { margin: 0 0 6px; font-size: 22px; }
+  section.tab p.lede { color: var(--text-dim); margin: 0 0 22px; }
+
+  .field { margin: 12px 0; }
+  .field label {
+    display: block; font-size: 11.5px; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .field-row { display: flex; gap: 14px; }
+  .field-row .field { flex: 1; }
+
+  button.primary {
+    background: var(--accent-strong); color: white;
+    border: none; border-radius: 6px;
+    padding: 9px 18px; font-size: 13.5px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+  }
+  button.primary:hover { background: var(--accent); }
+  button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary {
+    background: var(--bg-elev2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+  }
+  button.secondary:hover { border-color: var(--accent); color: var(--accent); }
+  button.danger {
+    background: transparent; color: var(--bad);
+    border: 1px solid var(--bad); border-radius: 6px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+  }
+  button.danger:hover { background: rgba(248,81,73,0.1); }
+
+  .card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 22px;
+    margin: 14px 0;
+  }
+  .card h3 { margin-top: 0; }
+
+  .pack-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px; margin: 14px 0;
+  }
+  .pack-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px 20px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .pack-card:hover { border-color: var(--accent); }
+  .pack-card.selected { border-color: var(--accent); background: var(--bg-elev2); }
+  .pack-card h4 { margin: 0 0 6px; color: var(--accent); }
+  .pack-card p { margin: 4px 0; color: var(--text-dim); font-size: 13.5px; }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 8px 0;
+  }
+  code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--bg-elev2); padding: 1px 5px; border-radius: 3px;
+    font-size: 0.92em;
+  }
+  .status-line {
+    margin: 12px 0; padding: 10px 14px;
+    background: var(--bg-elev); border-radius: 6px;
+    border-left: 3px solid var(--text-dim);
+    font-size: 13.5px;
+  }
+  .status-line.ok   { border-left-color: var(--good); }
+  .status-line.warn { border-left-color: var(--warn); }
+  .status-line.bad  { border-left-color: var(--bad); }
+
+  /* payload field editor */
+  .pf-row {
+    display: flex; gap: 8px; margin: 6px 0; align-items: center;
+  }
+  .pf-row input.name { flex: 1; }
+  .pf-row input.value { flex: 2; }
+  .pf-row select.type { width: 110px; }
+  .pf-row button { padding: 6px 10px; }
+
+  /* live progress */
+  .progress-bar {
+    height: 10px; background: var(--bg-elev2); border-radius: 5px;
+    overflow: hidden; margin: 8px 0;
+  }
+  .progress-bar > div {
+    height: 100%; background: var(--accent); width: 0%;
+    transition: width 0.2s;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px; margin: 14px 0;
+  }
+  .stat {
+    background: var(--bg-elev); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px;
+  }
+  .stat .v {
+    font-size: 22px; font-weight: 700; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .l {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-dim); margin-bottom: 2px;
+  }
+  .log {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; margin: 10px 0;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px; max-height: 240px; overflow-y: auto;
+  }
+  .log .line { padding: 2px 0; }
+  .log .line.warn { color: var(--warn); }
+  .log .line.bad  { color: var(--bad); }
+  .log .line.info { color: var(--text-dim); }
+
+  table {
+    width: 100%; border-collapse: collapse; margin: 12px 0;
+    font-size: 13px;
+  }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--bg-elev); color: var(--text-dim); font-weight: 600;
+       font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--bg-elev2); color: var(--text-dim); font-weight: 600;
+  }
+  .pill.good { background: rgba(86,211,100,0.15); color: var(--good); }
+  .pill.warn { background: rgba(210,153,34,0.15); color: var(--warn); }
+  .pill.bad  { background: rgba(248,81,73,0.15); color: var(--bad); }
+  .pill.run  { background: rgba(108,182,255,0.15); color: var(--accent); }
+
+  .helper { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
+
+  /* preset buttons and estimator */
+  .presets {
+    background: var(--bg-elev2);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 0 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .presets-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  button.preset {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  button.preset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  button.preset.active {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .estimate {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: var(--bg-elev2);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .estimate strong { color: var(--text); }
+  .sizing-guide {
+    margin: 16px 0 6px;
+    padding: 12px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .sizing-guide summary {
+    cursor: pointer; color: var(--accent); font-weight: 600;
+    list-style: none; user-select: none;
+  }
+  .sizing-guide summary::before {
+    content: "▸ "; display: inline-block; transition: transform 0.15s;
+  }
+  .sizing-guide[open] summary::before { transform: rotate(90deg); }
+  .sizing-guide ul { margin: 8px 0 0 4px; padding-left: 18px; color: var(--text-dim); }
+  .sizing-guide li { margin: 4px 0; }
+  .sizing-guide code { background: var(--bg-elev2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">AMPS <span>Test Pack Runner</span></div>
+  <div class="conn-pill"><span class="dot" id="conn-dot"></span><span id="conn-text">Not tested</span></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="setup"   class="active"><span class="num">1</span>Setup</button>
+  <button data-tab="payload"><span class="num">2</span>Payload</button>
+  <button data-tab="run"    ><span class="num">3</span>Run Test</button>
+  <button data-tab="results"><span class="num">4</span>Results</button>
+</nav>
+
+<main>
+
+<section class="tab active" id="tab-setup">
+  <h2>1. Setup &mdash; AMPS connection</h2>
+  <p class="lede">Point the runner at any AMPS server. The URI below is used for every test until you change it.</p>
+
+  <div class="card">
+    <div class="field">
+      <label>AMPS URI</label>
+      <input id="conn-uri" value="tcp://127.0.0.1:9007/amps/json">
+      <div class="helper">Format: <code>tcp://&lt;host&gt;:&lt;port&gt;/amps/&lt;message-type&gt;</code>. Use <code>json</code> for filterable payloads; <code>nvfix</code> / <code>binary</code> for higher throughput.</div>
+    </div>
+    <div class="field">
+      <label>Client name prefix (optional)</label>
+      <input id="conn-prefix" value="test-runner" placeholder="test-runner">
+      <div class="helper">Each test prepends this to its AMPS client names so you can identify them in <code>http://&lt;amps&gt;:8085/amps/instance/clients</code>.</div>
+    </div>
+    <button class="primary" id="btn-test-conn">Test connection</button>
+    <span id="conn-status" style="margin-left: 14px"></span>
+  </div>
+
+  <div class="card">
+    <h3>Prerequisites checklist</h3>
+    <ul>
+      <li>AMPS server reachable at the URI above (check with <code>curl &lt;admin-url&gt;</code> if unsure)</li>
+      <li>Python AMPS client installed: <code>pip install AMPS-Python-Client</code></li>
+      <li>For Pack 2 <code>sow</code> mode the server should declare a SOW topic named <code>bench2_sow</code> keyed on <code>/p</code> &mdash; see the <a href="../amps-guidebook.html" target="_blank">guidebook</a> for the config snippet.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <details id="calib-panel">
+      <summary style="cursor: pointer; font-weight: 600; color: var(--accent); list-style: none; user-select: none;">
+        <span id="calib-toggle">▸</span> Calibration &mdash; tune the runtime estimator &amp; in-process caps
+      </summary>
+      <p style="color: var(--text-dim); margin-top: 12px; font-size: 13.5px;">
+        The runtime estimator on the Run tab uses these constants. Defaults come from the measurements
+        in the AMPS guidebook on a Mac+Rosetta+Docker box. Tune them to match <em>your</em> hardware
+        for accurate "estimated runtime" lines &mdash; numbers persist in localStorage.
+      </p>
+
+      <h4 style="font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin: 14px 0 4px;">Throughput estimates (msg/s)</h4>
+      <div class="field-row">
+        <div class="field">
+          <label>Pack 1 single-stream (blast)</label>
+          <input id="calib-p1-blast" type="number" value="100000" min="1000">
+          <div class="helper">Used to estimate Pack 1 blast-mode runtime. We measured 122k on this box.</div>
+        </div>
+        <div class="field">
+          <label>Pack 2 per-topic, baseline @ 100 subs</label>
+          <input id="calib-p2-per-topic" type="number" value="75000" min="1000">
+          <div class="helper">Scales as <code>base / sqrt(subs/100)</code>. We measured 75k at 100 subs.</div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Pack 2 SOW, baseline @ 100 subs</label>
+          <input id="calib-p2-sow" type="number" value="20000" min="500">
+          <div class="helper">Scales as <code>base / (subs/100)</code>. Includes SOW write overhead.</div>
+        </div>
+        <div class="field">
+          <label>Pack 2 filter, baseline @ 1000 subs</label>
+          <input id="calib-p2-filter" type="number" value="18000" min="500">
+          <div class="helper">Scales as <code>base / (subs/1000)</code>. Linear in subscription count.</div>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Custom-pack throughput (blast)</label>
+          <input id="calib-custom-blast" type="number" value="50000" min="1000">
+          <div class="helper">Single pub/sub on user-defined topic; conservative default.</div>
+        </div>
+      </div>
+
+      <h4 style="font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin: 18px 0 4px;">Setup &amp; drain costs</h4>
+      <div class="field-row">
+        <div class="field">
+          <label>Subscriber setup time per sub (ms)</label>
+          <input id="calib-sub-setup-ms" type="number" value="20" min="1">
+          <div class="helper">~20 ms × N subs for Pack 2 connect+logon+subscribe. We saw 6s for 300 subs.</div>
+        </div>
+        <div class="field">
+          <label>Post-publish drain time (s)</label>
+          <input id="calib-drain-s" type="number" value="3" min="0" step="0.5">
+          <div class="helper">Time after publishers finish to let subscribers drain. Backend uses 3s.</div>
+        </div>
+      </div>
+
+      <h4 style="font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; margin: 18px 0 4px;">In-process scale caps</h4>
+      <div class="field-row">
+        <div class="field">
+          <label>Max in-process subscribers</label>
+          <input id="calib-max-subs" type="number" value="500" min="1" max="10000">
+          <div class="helper">UI warning + backend cap. Raise carefully — each sub spawns a background thread.</div>
+        </div>
+        <div class="field">
+          <label>Max in-process publishers</label>
+          <input id="calib-max-pubs" type="number" value="200" min="1" max="5000">
+          <div class="helper">UI warning + backend cap. Each pub is a Python thread + AMPS Client.</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px; display: flex; gap: 10px; align-items: center;">
+        <button class="primary" id="btn-calib-save">Save calibration</button>
+        <button class="secondary" id="btn-calib-reset">Reset to measured defaults</button>
+        <span id="calib-status" style="color: var(--text-dim); font-size: 13px"></span>
+      </div>
+    </details>
+  </div>
+
+  <div style="margin-top: 24px; text-align: right">
+    <button class="secondary" onclick="goTab('payload')">Next: Design payload →</button>
+  </div>
+</section>
+
+<section class="tab" id="tab-payload">
+  <h2>2. Payload &mdash; design the message body</h2>
+  <p class="lede">Every test message is JSON with at minimum <code>ts</code> (publish timestamp, auto-filled) and <code>p</code> (partition, set per-message in routing tests). Add any extra fields here.</p>
+
+  <div class="card">
+    <div class="field-row">
+      <div class="field">
+        <label>Target message size (bytes)</label>
+        <input id="payload-size" type="number" min="64" max="65536" value="1024">
+        <div class="helper">A <code>d</code> filler field is added so the rendered JSON hits this exact size.</div>
+      </div>
+      <div class="field">
+        <label>Quick presets</label>
+        <select id="payload-preset">
+          <option value="">— pick a preset —</option>
+          <option value="market">Market quote</option>
+          <option value="order">Order event</option>
+          <option value="metric">Telemetry metric</option>
+          <option value="minimal">Minimal</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Extra fields</h3>
+    <div id="payload-fields"></div>
+    <button class="secondary" id="btn-add-field">+ Add field</button>
+    <button class="secondary" id="btn-preview">Preview payload</button>
+  </div>
+
+  <div class="card">
+    <h3>Rendered preview</h3>
+    <div class="helper" style="margin-bottom: 8px">Actual rendered size: <span id="payload-actual-size">—</span> bytes</div>
+    <pre id="payload-rendered">(click "Preview payload" to render)</pre>
+  </div>
+
+  <div style="margin-top: 24px; text-align: right">
+    <button class="secondary" onclick="goTab('setup')">← Back</button>
+    <button class="secondary" onclick="goTab('run')">Next: Run a test →</button>
+  </div>
+</section>
+
+<section class="tab" id="tab-run">
+  <h2>3. Run a test pack</h2>
+  <p class="lede">Pick a pack, set its parameters, hit start. Progress streams live below.</p>
+
+  <div class="pack-grid">
+    <div class="pack-card" data-pack="pack1">
+      <h4>Pack 1 &mdash; Single stream</h4>
+      <p>One publisher, one subscriber, N messages. Measures pure pub/sub throughput and end-to-end latency.</p>
+      <p><strong>Best for:</strong> isolating per-message wire speed.</p>
+    </div>
+    <div class="pack-card" data-pack="pack2">
+      <h4>Pack 2 &mdash; Fan-out routing</h4>
+      <p>N subscribers each receive a unique slice, M publishers fan in. Choose <code>filter</code> / <code>sow</code> / <code>per-topic</code> dispatch.</p>
+      <p><strong>Best for:</strong> comparing routing strategies at modest scale.</p>
+    </div>
+    <div class="pack-card" data-pack="custom">
+      <h4>Custom &mdash; Build your own</h4>
+      <p>Pick any topic and (optionally) a content filter. Single pub/sub pair with your designed payload.</p>
+      <p><strong>Best for:</strong> exploratory testing or one-offs against a specific topic.</p>
+    </div>
+  </div>
+
+  <div id="pack-config-card" class="card" hidden>
+    <h3 id="pack-config-title">Pack 1 parameters</h3>
+    <div id="pack-config-body"></div>
+    <div style="margin-top: 14px">
+      <button class="primary" id="btn-start">Start test</button>
+      <button class="danger" id="btn-stop" disabled>Stop</button>
+    </div>
+  </div>
+
+  <div id="live-card" class="card" hidden>
+    <h3>Live progress</h3>
+    <div class="stats-grid" id="live-stats"></div>
+    <div class="progress-bar"><div id="live-bar"></div></div>
+    <div class="log" id="live-log"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-results">
+  <h2>4. Results</h2>
+  <p class="lede">All test runs from this session. Click a row to expand its details.</p>
+
+  <div style="margin: 14px 0">
+    <button class="secondary" id="btn-refresh-runs">Refresh</button>
+    <button class="secondary" id="btn-clear-runs">Clear finished</button>
+    <button class="secondary" id="btn-export-json">Export JSON</button>
+  </div>
+
+  <div id="results-list"></div>
+</section>
+
+</main>
+
+<script>
+//
+// ---------- shared state & helpers ----------
+//
+const CALIB_DEFAULTS = {
+  p1Blast:        100000,   // Pack 1 blast throughput estimate
+  p2PerTopic:      75000,   // Pack 2 per-topic baseline @ 100 subs
+  p2Sow:           20000,   // Pack 2 sow baseline @ 100 subs
+  p2Filter:        18000,   // Pack 2 filter baseline @ 1000 subs
+  customBlast:     50000,   // Custom blast throughput estimate
+  subSetupMs:         20,   // ms per subscriber for connect+logon+subscribe
+  drainS:              3,   // post-publish drain
+  maxSubs:           500,   // in-process subs cap
+  maxPubs:           200,   // in-process pubs cap
+};
+const CALIB_KEY = 'amps-tpr-calib-v1';
+
+function loadCalib() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(CALIB_KEY) || '{}');
+    return { ...CALIB_DEFAULTS, ...stored };
+  } catch { return { ...CALIB_DEFAULTS }; }
+}
+
+const State = {
+  uri: 'tcp://127.0.0.1:9007/amps/json',
+  prefix: 'test-runner',
+  payloadFields: [],   // [{name, type, value}, ...]
+  payloadSize: 1024,
+  selectedPack: null,
+  activeRunId: null,
+  activeSSE: null,
+  calibration: loadCalib(),
+};
+
+const PRESETS = {
+  market: [
+    { name: 'symbol', type: 'string', value: 'AAPL' },
+    { name: 'price',  type: 'number', value: '187.42' },
+    { name: 'qty',    type: 'number', value: '100' },
+    { name: 'side',   type: 'string', value: 'B' },
+  ],
+  order: [
+    { name: 'order_id', type: 'string', value: 'O-1001' },
+    { name: 'account',  type: 'string', value: 'ACME-001' },
+    { name: 'status',   type: 'string', value: 'NEW' },
+  ],
+  metric: [
+    { name: 'host',     type: 'string', value: 'host-01' },
+    { name: 'metric',   type: 'string', value: 'cpu.util' },
+    { name: 'value',    type: 'number', value: '0.73' },
+  ],
+  minimal: [],
+};
+
+const $  = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+
+function fmtNum(n) {
+  if (n == null) return '—';
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return Math.round(n).toLocaleString();
+  if (n >= 10)  return n.toFixed(0);
+  return (+n).toFixed(2);
+}
+function fmtLat(us) {
+  if (us == null) return '—';
+  if (us >= 1_000_000) return (us / 1_000_000).toFixed(2) + ' s';
+  if (us >= 1_000)     return (us / 1_000).toFixed(1) + ' ms';
+  return Math.round(us).toLocaleString() + ' µs';
+}
+function fmtTime(t) {
+  if (!t) return '—';
+  return new Date(t * 1000).toLocaleTimeString();
+}
+
+function goTab(tab) {
+  $$('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('section.tab').forEach(s => s.classList.toggle('active', s.id === `tab-${tab}`));
+  if (tab === 'results') refreshRuns();
+}
+$$('nav.tabs button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
+
+//
+// ---------- 1. Setup tab ----------
+//
+$('btn-test-conn').addEventListener('click', async () => {
+  State.uri    = $('conn-uri').value.trim();
+  State.prefix = $('conn-prefix').value.trim() || 'test-runner';
+  $('conn-status').innerHTML = '<span class="pill run">Testing…</span>';
+  try {
+    const r = await fetch('/api/connection/test', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ uri: State.uri }),
+    });
+    const data = await r.json();
+    if (data.ok) {
+      $('conn-status').innerHTML = `<span class="pill good">Connected</span>`;
+      $('conn-dot').className = 'dot ok';
+      $('conn-text').textContent = State.uri.replace(/^tcp:\/\//, '');
+    } else {
+      $('conn-status').innerHTML = `<span class="pill bad">Failed</span> <span style="color: var(--text-dim)">${data.message}</span>`;
+      $('conn-dot').className = 'dot bad';
+      $('conn-text').textContent = 'Connection failed';
+    }
+  } catch (e) {
+    $('conn-status').innerHTML = `<span class="pill bad">Error</span> ${e}`;
+  }
+});
+
+//
+// ---------- 2. Payload tab ----------
+//
+function renderPayloadFields() {
+  const box = $('payload-fields');
+  box.innerHTML = '';
+  State.payloadFields.forEach((f, idx) => {
+    const row = document.createElement('div');
+    row.className = 'pf-row';
+    row.innerHTML = `
+      <input class="name"  placeholder="name"  value="${f.name}">
+      <select class="type">
+        <option value="string"${f.type === 'string' ? ' selected' : ''}>string</option>
+        <option value="number"${f.type === 'number' ? ' selected' : ''}>number</option>
+        <option value="bool"${f.type === 'bool' ? ' selected' : ''}>boolean</option>
+      </select>
+      <input class="value" placeholder="value" value="${f.value}">
+      <button class="danger">×</button>`;
+    row.querySelector('.name').addEventListener('input', e => f.name = e.target.value);
+    row.querySelector('.type').addEventListener('change', e => f.type = e.target.value);
+    row.querySelector('.value').addEventListener('input', e => f.value = e.target.value);
+    row.querySelector('button').addEventListener('click', () => {
+      State.payloadFields.splice(idx, 1);
+      renderPayloadFields();
+    });
+    box.appendChild(row);
+  });
+}
+
+$('btn-add-field').addEventListener('click', () => {
+  State.payloadFields.push({ name: 'field' + (State.payloadFields.length + 1), type: 'string', value: '' });
+  renderPayloadFields();
+});
+
+$('payload-preset').addEventListener('change', e => {
+  const k = e.target.value;
+  if (!k) return;
+  State.payloadFields = JSON.parse(JSON.stringify(PRESETS[k]));
+  renderPayloadFields();
+});
+
+function buildFieldsObject() {
+  const obj = {};
+  for (const f of State.payloadFields) {
+    if (!f.name) continue;
+    let v = f.value;
+    if (f.type === 'number') v = +v;
+    else if (f.type === 'bool') v = (v === 'true' || v === '1');
+    obj[f.name] = v;
+  }
+  return obj;
+}
+
+$('btn-preview').addEventListener('click', async () => {
+  State.payloadSize = +$('payload-size').value || 1024;
+  const r = await fetch('/api/payload/preview', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ fields: buildFieldsObject(), size: State.payloadSize }),
+  });
+  const data = await r.json();
+  $('payload-rendered').textContent = data.rendered;
+  $('payload-actual-size').textContent = data.size;
+});
+
+//
+// ---------- 3. Run tab ----------
+//
+$$('.pack-card').forEach(c => {
+  c.addEventListener('click', () => {
+    $$('.pack-card').forEach(x => x.classList.remove('selected'));
+    c.classList.add('selected');
+    State.selectedPack = c.dataset.pack;
+    renderPackConfig();
+  });
+});
+
+// Preset scenarios: per-pack named configurations with rationale
+const PRESETS_PACK = {
+  pack1: {
+    smoke:      { label: 'Smoke',      goal: 'Quick sanity check; runs in 1-2 sec',
+                  values: { count: 1000,   rate: 0,     warmup: 50 } },
+    latency:    { label: 'Latency',    goal: 'Clean p50/p99 numbers; paced at 10k/s well below saturation',
+                  values: { count: 20000,  rate: 10000, warmup: 200 } },
+    throughput: { label: 'Throughput', goal: 'Find single-stream ceiling; saturates publisher and server',
+                  values: { count: 100000, rate: 0,     warmup: 2000 } },
+    paced_1k:   { label: 'Paced 1k/s', goal: 'Long-running steady-state at 1000 msg/s',
+                  values: { count: 30000,  rate: 1000,  warmup: 100 } },
+  },
+  pack2: {
+    smoke:      { label: 'Smoke',      goal: 'Quick sanity check; tiny scale, ~3 sec',
+                  values: { subs: 20,  pubs: 5,   msgs_per_pub: 50,  pub_rate: 0 } },
+    light:      { label: 'Light',      goal: 'Modest fan-out; ~10 sec',
+                  values: { subs: 100, pubs: 10,  msgs_per_pub: 200, pub_rate: 0 } },
+    medium:     { label: 'Medium',     goal: 'Mid-scale fan-out; ~30 sec, exposes filter cost',
+                  values: { subs: 300, pubs: 30,  msgs_per_pub: 200, pub_rate: 0 } },
+    heavy:      { label: 'Heavy',      goal: 'Max in-process scale; ~1 min, useful for routing-mode comparison',
+                  values: { subs: 500, pubs: 50,  msgs_per_pub: 100, pub_rate: 0 } },
+    latency:    { label: 'Latency',    goal: 'Clean latency at modest scale; paced to avoid queueing',
+                  values: { subs: 100, pubs: 10,  msgs_per_pub: 100, pub_rate: 100 } },
+  },
+  custom: {
+    smoke:      { label: 'Smoke',      goal: 'Quick check; 1k messages blast',
+                  values: { count: 1000,  rate: 0 } },
+    paced:      { label: 'Paced 500/s',goal: 'Steady-state ~10 sec',
+                  values: { count: 5000,  rate: 500 } },
+    burst:      { label: 'Burst',      goal: '10k messages as fast as possible',
+                  values: { count: 10000, rate: 0 } },
+  },
+};
+
+// Sizing guide content shown in collapsed details element
+const SIZING_GUIDE = {
+  pack1: `<ul>
+    <li><strong>Count:</strong> total messages to send. 1k for sanity, 100k+ to find ceiling. <code>warmup</code> is excluded from stats so first-message JIT effects don't pollute the numbers.</li>
+    <li><strong>Rate:</strong> 0 = blast (fastest possible). Any positive number paces the publisher. Use <code>10000</code> for clean latency; use <code>0</code> when measuring max throughput. <em>Don't use round numbers like 5000 if you're trying to find ceilings — pick well below or well above expected max.</em></li>
+  </ul>`,
+  pack2: `<ul>
+    <li><strong>Subscribers:</strong> fan-out targets. More subs = (a) more open connections, (b) more server-side filter evaluations OR topic-hash lookups per published message, (c) more subscriber-side callback dispatch. Capped at 500 in-process.</li>
+    <li><strong>Publishers:</strong> ingest parallelism. More pubs = more concurrent publish threads sharing the same TCP loopback + same server CPU. Capped at 200 in-process.</li>
+    <li><strong>Messages per publisher:</strong> total work = pubs × msgs/pub. Below 50 the run is dominated by setup overhead; above 1000 you'll see steadier numbers.</li>
+    <li><strong>Routing mode:</strong> <code>filter</code> = content-filter scan per published message (O(N_subs)). <code>sow</code> = same but with a SOW key-index for equality filters (needs <code>bench2_sow</code> SOW topic in config). <code>per-topic</code> = topic-hash dispatch, O(1); each subscriber on its own topic. Use <code>per-topic</code> for any production-shaped fan-out.</li>
+    <li><strong>Per-publisher rate:</strong> 0 = blast. Use a low value (50&ndash;200/s) for clean latency measurement so messages don't queue.</li>
+  </ul>`,
+  custom: `<ul>
+    <li><strong>Topic:</strong> must be <em>regex-safe</em> if you want one subscriber to one topic — avoid <code>.</code>, <code>*</code>, <code>?</code> in the name. Use <code>_</code> as a separator.</li>
+    <li><strong>Filter:</strong> AMPS content filter expression (e.g., <code>/price &gt; 100</code> or <code>/status = 'NEW'</code>). Leave blank for no filter.</li>
+    <li><strong>Count / rate:</strong> same semantics as Pack 1.</li>
+  </ul>`,
+};
+
+function renderPackConfig() {
+  const p = State.selectedPack;
+  if (!p) return;
+  $('pack-config-card').hidden = false;
+  $('pack-config-title').textContent = ({
+    pack1: 'Pack 1 — single stream parameters',
+    pack2: 'Pack 2 — fan-out parameters',
+    custom: 'Custom test parameters',
+  })[p];
+
+  // Build preset chips
+  const presets = PRESETS_PACK[p];
+  let presetHtml = '<div class="presets"><span class="presets-label">Quick scenario:</span>';
+  for (const [k, v] of Object.entries(presets)) {
+    presetHtml += `<button class="preset" data-preset="${k}" title="${v.goal.replace(/"/g, '&quot;')}">${v.label}</button>`;
+  }
+  presetHtml += '</div>';
+
+  let html = presetHtml + `<details class="sizing-guide"><summary>What do these parameters mean?</summary>${SIZING_GUIDE[p]}</details>`;
+
+  if (p === 'pack1') {
+    html += `
+      <div class="field-row">
+        <div class="field"><label>Topic</label>
+          <input id="cfg-topic" value="bench1_ui">
+          <div class="helper">AMPS topic for the single pub/sub pair. Auto-created.</div></div>
+        <div class="field"><label>Message count</label>
+          <input id="cfg-count" type="number" value="10000" min="100">
+          <div class="helper">Total messages excluding warmup. 1k = sanity, 100k+ = ceiling test.</div></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Publish rate (msg/s, 0 = blast)</label>
+          <input id="cfg-rate" type="number" value="0" min="0" step="100">
+          <div class="helper"><strong>0</strong> = saturate to find ceiling (latency will be queue-dominated). <strong>10000</strong> or below = clean latency numbers.</div></div>
+        <div class="field"><label>Warmup messages</label>
+          <input id="cfg-warmup" type="number" value="200" min="0">
+          <div class="helper">Excluded from stats so JIT/cache-cold effects don't bias the numbers.</div></div>
+      </div>`;
+  } else if (p === 'pack2') {
+    html += `
+      <div class="field-row">
+        <div class="field"><label>Routing mode</label>
+          <select id="cfg-mode">
+            <option value="filter">filter — content filter on /p (O(N) scan)</option>
+            <option value="sow">sow — SOW key-index on /p (needs SOW config)</option>
+            <option value="per-topic" selected>per-topic — topic-hash dispatch (O(1), recommended)</option>
+          </select>
+          <div class="helper">Per-topic wins at scale: 3.9× throughput / 8× lower p99 vs filter at 10k subs (this guide's measurements).</div></div>
+        <div class="field"><label>Per-publisher rate (msg/s, 0 = blast)</label>
+          <input id="cfg-pub-rate" type="number" value="0" min="0" step="10">
+          <div class="helper">Aggregate rate = pubs × this. Use 50&ndash;200 for latency measurement.</div></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Subscribers</label>
+          <input id="cfg-subs" type="number" value="100" min="1" max="500">
+          <div class="helper">Each on its own thread. Recommended: <strong>50</strong>=light, <strong>100&ndash;300</strong>=normal, <strong>500</strong>=in-process max. For 1000+ use the CLI script.</div></div>
+        <div class="field"><label>Publishers</label>
+          <input id="cfg-pubs" type="number" value="10" min="1" max="200">
+          <div class="helper">Parallel publish threads. Recommended: <strong>5&ndash;10</strong>=light, <strong>30&ndash;50</strong>=heavy. Diminishing returns past ~CPU count.</div></div>
+        <div class="field"><label>Messages per publisher</label>
+          <input id="cfg-mpp" type="number" value="200" min="1">
+          <div class="helper">Total messages = pubs × this. Aim for 5,000&ndash;100,000 total.</div></div>
+      </div>`;
+  } else if (p === 'custom') {
+    html += `
+      <div class="field-row">
+        <div class="field"><label>Topic</label>
+          <input id="cfg-topic" value="custom_test">
+          <div class="helper">Regex-safe name (no <code>.</code>, <code>*</code>, <code>?</code>). Auto-created on first publish.</div></div>
+        <div class="field"><label>Subscriber filter (optional)</label>
+          <input id="cfg-filter" placeholder="e.g. /price > 100 or /status = 'NEW'">
+          <div class="helper">AMPS content filter expression. Leave blank for no filter.</div></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Message count</label>
+          <input id="cfg-count" type="number" value="1000" min="1">
+          <div class="helper">Total messages to publish.</div></div>
+        <div class="field"><label>Publish rate (msg/s, 0 = blast)</label>
+          <input id="cfg-rate" type="number" value="0" min="0">
+          <div class="helper">Same semantics as Pack 1.</div></div>
+      </div>`;
+  }
+
+  html += `<div class="estimate" id="run-estimate"></div>`;
+
+  $('pack-config-body').innerHTML = html;
+
+  // Wire up preset buttons
+  $('pack-config-body').querySelectorAll('button.preset').forEach(b => {
+    b.addEventListener('click', () => applyPreset(b.dataset.preset));
+  });
+
+  // Wire up live runtime estimator
+  $('pack-config-body').querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('input', updateEstimate);
+  });
+  updateEstimate();
+}
+
+function applyPreset(key) {
+  const p = State.selectedPack;
+  const preset = PRESETS_PACK[p][key];
+  if (!preset) return;
+  for (const [k, v] of Object.entries(preset.values)) {
+    const map = {
+      count: 'cfg-count', rate: 'cfg-rate', warmup: 'cfg-warmup',
+      subs: 'cfg-subs', pubs: 'cfg-pubs', msgs_per_pub: 'cfg-mpp',
+      pub_rate: 'cfg-pub-rate',
+    };
+    const el = $(map[k]);
+    if (el) el.value = v;
+  }
+  // mark active preset
+  $('pack-config-body').querySelectorAll('button.preset').forEach(b => {
+    b.classList.toggle('active', b.dataset.preset === key);
+  });
+  updateEstimate();
+}
+
+function updateEstimate() {
+  const p = State.selectedPack;
+  const el = $('run-estimate');
+  if (!el) return;
+  const C = State.calibration;
+  let est = '';
+  if (p === 'pack1') {
+    const count = +$('cfg-count')?.value || 0;
+    const rate  = +$('cfg-rate')?.value || 0;
+    const total = count + (+$('cfg-warmup')?.value || 0);
+    if (rate > 0) {
+      const sec = total / rate;
+      est = `Paced run: ~${sec.toFixed(1)}s for ${total.toLocaleString()} msgs at ${rate.toLocaleString()}/s.`;
+    } else {
+      const sec = Math.max(0.1, total / C.p1Blast);
+      est = `Blast run: ~${sec.toFixed(1)}&ndash;${(sec*3).toFixed(1)}s for ${total.toLocaleString()} msgs (using calibrated <code>${C.p1Blast.toLocaleString()}</code> msg/s base).`;
+    }
+  } else if (p === 'pack2') {
+    const subs = +$('cfg-subs')?.value || 0;
+    const pubs = +$('cfg-pubs')?.value || 0;
+    const mpp  = +$('cfg-mpp')?.value  || 0;
+    const rate = +$('cfg-pub-rate')?.value || 0;
+    const mode = $('cfg-mode')?.value || 'per-topic';
+    const total = pubs * mpp;
+    let est_rate;
+    if (mode === 'per-topic') est_rate = Math.max(1000, C.p2PerTopic / Math.max(1, Math.sqrt(subs/100)));
+    else if (mode === 'sow')   est_rate = Math.max(500,  C.p2Sow      / Math.max(1, subs/100));
+    else /* filter */          est_rate = Math.max(500,  C.p2Filter   / Math.max(1, subs/1000));
+    const setup_s = (subs * C.subSetupMs) / 1000;
+    if (rate > 0) {
+      const sec = mpp / rate;
+      est = `Paced run: ~${sec.toFixed(1)}s of publishing (${total.toLocaleString()} msgs total). Plus ~${setup_s.toFixed(1)}s subscriber setup + ${C.drainS}s drain.`;
+    } else {
+      const pub_sec = total / est_rate;
+      est = `Blast run: ~${pub_sec.toFixed(1)}s publishing + ${setup_s.toFixed(1)}s subscriber setup + ${C.drainS}s drain. Total ${total.toLocaleString()} msgs, mode=<strong>${mode}</strong>, est. delivery rate ~${fmtNum(est_rate)}/s.`;
+    }
+    if (subs > C.maxSubs) est += ` <span style="color: var(--warn)">(will be capped at ${C.maxSubs})</span>`;
+    if (pubs > C.maxPubs) est += ` <span style="color: var(--warn)">(will be capped at ${C.maxPubs})</span>`;
+  } else if (p === 'custom') {
+    const count = +$('cfg-count')?.value || 0;
+    const rate  = +$('cfg-rate')?.value || 0;
+    if (rate > 0) {
+      est = `Paced run: ~${(count / rate).toFixed(1)}s for ${count.toLocaleString()} msgs.`;
+    } else {
+      est = `Blast run: ~${Math.max(0.1, count / C.customBlast).toFixed(1)}s for ${count.toLocaleString()} msgs (using calibrated <code>${C.customBlast.toLocaleString()}</code> msg/s base).`;
+    }
+  }
+  el.innerHTML = `<strong>Estimated runtime:</strong> ${est}`;
+}
+
+// ---------- Calibration: populate inputs, save, reset ----------
+const CALIB_INPUTS = {
+  p1Blast:       'calib-p1-blast',
+  p2PerTopic:    'calib-p2-per-topic',
+  p2Sow:         'calib-p2-sow',
+  p2Filter:      'calib-p2-filter',
+  customBlast:   'calib-custom-blast',
+  subSetupMs:    'calib-sub-setup-ms',
+  drainS:        'calib-drain-s',
+  maxSubs:       'calib-max-subs',
+  maxPubs:       'calib-max-pubs',
+};
+
+function fillCalibInputs() {
+  for (const [k, id] of Object.entries(CALIB_INPUTS)) {
+    const el = $(id);
+    if (el) el.value = State.calibration[k];
+  }
+}
+
+function readCalibInputs() {
+  const c = {};
+  for (const [k, id] of Object.entries(CALIB_INPUTS)) {
+    const el = $(id);
+    c[k] = el ? (+el.value || CALIB_DEFAULTS[k]) : CALIB_DEFAULTS[k];
+  }
+  return c;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fillCalibInputs();
+  const panel = $('calib-panel');
+  if (panel) panel.addEventListener('toggle', () => {
+    const tog = $('calib-toggle');
+    if (tog) tog.textContent = panel.open ? '▾' : '▸';
+  });
+  $('btn-calib-save').addEventListener('click', () => {
+    State.calibration = readCalibInputs();
+    localStorage.setItem(CALIB_KEY, JSON.stringify(State.calibration));
+    $('calib-status').innerHTML = '<span class="pill good">Saved</span>';
+    setTimeout(() => $('calib-status').innerHTML = '', 2000);
+    updateEstimate();
+  });
+  $('btn-calib-reset').addEventListener('click', () => {
+    State.calibration = { ...CALIB_DEFAULTS };
+    localStorage.removeItem(CALIB_KEY);
+    fillCalibInputs();
+    $('calib-status').innerHTML = '<span class="pill">Reset to defaults</span>';
+    setTimeout(() => $('calib-status').innerHTML = '', 2000);
+    updateEstimate();
+  });
+});
+
+function collectConfig() {
+  const cfg = {
+    uri:  State.uri,
+    size: State.payloadSize,
+    payload_fields: buildFieldsObject(),
+  };
+  if (State.selectedPack === 'pack1') {
+    cfg.topic  = $('cfg-topic').value.trim();
+    cfg.count  = +$('cfg-count').value;
+    cfg.rate   = +$('cfg-rate').value;
+    cfg.warmup = +$('cfg-warmup').value;
+  } else if (State.selectedPack === 'pack2') {
+    cfg.mode         = $('cfg-mode').value;
+    cfg.subs         = +$('cfg-subs').value;
+    cfg.pubs         = +$('cfg-pubs').value;
+    cfg.msgs_per_pub = +$('cfg-mpp').value;
+    cfg.pub_rate     = +$('cfg-pub-rate').value;
+    // pass calibration caps to backend so it honors the user's limits
+    cfg.max_subs_in_process = State.calibration.maxSubs;
+    cfg.max_pubs_in_process = State.calibration.maxPubs;
+  } else if (State.selectedPack === 'custom') {
+    cfg.topic  = $('cfg-topic').value.trim();
+    cfg.filter = $('cfg-filter').value.trim();
+    cfg.count  = +$('cfg-count').value;
+    cfg.rate   = +$('cfg-rate').value;
+  }
+  return cfg;
+}
+
+$('btn-start').addEventListener('click', async () => {
+  if (!State.selectedPack) return;
+  $('live-card').hidden = false;
+  $('live-log').innerHTML = '';
+  $('live-stats').innerHTML = '';
+  $('live-bar').style.width = '0%';
+  $('btn-start').disabled = true;
+  $('btn-stop').disabled  = false;
+
+  const config = collectConfig();
+  const r = await fetch('/api/test/start', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ pack: State.selectedPack, config }),
+  });
+  const data = await r.json();
+  if (data.error) {
+    appendLog('bad', 'Error: ' + data.error);
+    $('btn-start').disabled = false;
+    $('btn-stop').disabled  = true;
+    return;
+  }
+  State.activeRunId = data.id;
+  appendLog('info', `Run ${data.id} started (${data.pack})`);
+  connectSSE(data.id);
+});
+
+$('btn-stop').addEventListener('click', async () => {
+  if (!State.activeRunId) return;
+  await fetch(`/api/test/${State.activeRunId}/stop`, { method: 'POST' });
+  appendLog('warn', 'Stop requested');
+});
+
+function appendLog(kind, msg) {
+  const box = $('live-log');
+  const line = document.createElement('div');
+  line.className = 'line ' + kind;
+  const t = new Date().toLocaleTimeString();
+  line.textContent = `[${t}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateLiveStats(stats) {
+  const wanted = [
+    { l: 'Published',  v: fmtNum(stats.published),  hide: stats.published == null },
+    { l: 'Received',   v: fmtNum(stats.received),   hide: stats.received == null },
+    { l: 'Target',     v: fmtNum(stats.target),     hide: stats.target == null },
+    { l: 'Latest lat', v: fmtLat(stats.latest_lat_us), hide: stats.latest_lat_us == null },
+  ].filter(x => !x.hide);
+  $('live-stats').innerHTML = wanted.map(s =>
+    `<div class="stat"><div class="l">${s.l}</div><div class="v">${s.v}</div></div>`
+  ).join('');
+}
+
+function connectSSE(id) {
+  if (State.activeSSE) State.activeSSE.close();
+  const es = new EventSource(`/api/test/${id}/stream`);
+  State.activeSSE = es;
+
+  es.onmessage = ev => {
+    let evt;
+    try { evt = JSON.parse(ev.data); } catch { return; }
+    handleEvent(evt);
+  };
+  es.onerror = () => {
+    appendLog('warn', 'SSE connection lost; results may still be available in tab 4.');
+    es.close();
+    finishLiveRun();
+  };
+}
+
+function handleEvent(evt) {
+  switch (evt.kind) {
+    case 'snapshot':
+      appendLog('info', `Run snapshot: ${evt.status}`);
+      break;
+    case 'info':
+      appendLog('info', evt.message);
+      break;
+    case 'warn':
+      appendLog('warn', evt.message);
+      break;
+    case 'error':
+      appendLog('bad', evt.message);
+      break;
+    case 'subs_progress':
+      appendLog('info', `Subscribers connected: ${evt.connected}/${evt.total}`);
+      $('live-bar').style.width = (evt.connected / evt.total * 30) + '%';   // first 30% = sub setup
+      break;
+    case 'progress':
+      updateLiveStats({
+        published:    evt.published,
+        received:     evt.received,
+        target:       evt.target ?? evt.total,
+        latest_lat_us: evt.latest_lat_us,
+      });
+      const p = (evt.progress != null) ? Math.min(1, evt.progress) : 0;
+      $('live-bar').style.width = (30 + p * 70) + '%';
+      break;
+    case 'done':
+      appendLog(evt.status === 'completed' ? 'info' : (evt.status === 'stopped' ? 'warn' : 'bad'),
+                `Run ${evt.status}`);
+      $('live-bar').style.width = '100%';
+      finishLiveRun();
+      if (evt.results) appendLog('info', 'Final: ' + JSON.stringify(evt.results));
+      break;
+  }
+}
+
+function finishLiveRun() {
+  $('btn-start').disabled = false;
+  $('btn-stop').disabled  = true;
+}
+
+//
+// ---------- 4. Results tab ----------
+//
+async function refreshRuns() {
+  const r = await fetch('/api/tests');
+  const data = await r.json();
+  const box = $('results-list');
+  if (!data.runs.length) {
+    box.innerHTML = '<p style="color: var(--text-dim)">No runs yet.</p>';
+    return;
+  }
+  let html = `<table>
+    <thead><tr>
+      <th>Started</th><th>Pack</th><th>Status</th>
+      <th class="num">Duration</th>
+      <th class="num">Throughput</th><th class="num">Delivery</th>
+      <th class="num">p50</th><th class="num">p99</th>
+      <th class="num">Run ID</th>
+    </tr></thead><tbody>`;
+  for (const r of data.runs) {
+    const res = r.results || {};
+    const pillClass = r.status === 'completed' ? 'good'
+                    : r.status === 'running'   ? 'run'
+                    : r.status === 'stopped'   ? 'warn'
+                    : r.status === 'error'     ? 'bad' : '';
+    html += `<tr style="cursor:pointer" data-run="${r.id}">
+      <td>${fmtTime(r.started_at)}</td>
+      <td>${r.pack}${res.mode ? ` (${res.mode})` : ''}</td>
+      <td><span class="pill ${pillClass}">${r.status}</span></td>
+      <td class="num">${r.duration_s != null ? r.duration_s + 's' : '—'}</td>
+      <td class="num">${res.throughput_msgs_per_s != null ? fmtNum(res.throughput_msgs_per_s) + '/s' : '—'}</td>
+      <td class="num">${res.delivery_pct != null ? res.delivery_pct + '%' : '—'}</td>
+      <td class="num">${fmtLat(res.lat_p50_us)}</td>
+      <td class="num">${fmtLat(res.lat_p99_us)}</td>
+      <td class="num"><code>${r.id}</code></td>
+    </tr>
+    <tr class="detail" data-run-detail="${r.id}" hidden><td colspan="9">
+      <pre style="margin:0">${JSON.stringify(r, null, 2)}</pre>
+    </td></tr>`;
+  }
+  html += '</tbody></table>';
+  box.innerHTML = html;
+  box.querySelectorAll('tr[data-run]').forEach(row => {
+    row.addEventListener('click', () => {
+      const detail = box.querySelector(`tr[data-run-detail="${row.dataset.run}"]`);
+      if (detail) detail.hidden = !detail.hidden;
+    });
+  });
+}
+
+$('btn-refresh-runs').addEventListener('click', refreshRuns);
+$('btn-clear-runs').addEventListener('click', async () => {
+  await fetch('/api/tests', { method: 'DELETE' });
+  refreshRuns();
+});
+$('btn-export-json').addEventListener('click', async () => {
+  const r = await fetch('/api/tests');
+  const data = await r.json();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `amps-test-runs-${Date.now()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>

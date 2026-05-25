@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>High-Performance AMPS — Architecture, Tuning &amp; Style Guide</title>
+<style>
+  :root {
+    --bg: #0f1216;
+    --bg-elev: #161b22;
+    --bg-elev2: #1d242d;
+    --border: #2a323d;
+    --text: #d7dde5;
+    --text-dim: #8b95a3;
+    --accent: #6cb6ff;
+    --accent-strong: #2f81f7;
+    --good: #56d364;
+    --warn: #d29922;
+    --bad: #f85149;
+    --code-bg: #0b0e12;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.55;
+    font-size: 15px;
+  }
+  .layout { display: flex; max-width: 1400px; margin: 0 auto; }
+  nav.sidebar {
+    width: 260px; flex-shrink: 0;
+    position: sticky; top: 0;
+    height: 100vh; overflow-y: auto;
+    padding: 24px 16px;
+    border-right: 1px solid var(--border);
+    background: var(--bg-elev);
+    font-size: 13.5px;
+  }
+  nav.sidebar h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); margin: 16px 0 8px;
+  }
+  nav.sidebar a {
+    display: block; color: var(--text); text-decoration: none;
+    padding: 6px 10px; border-radius: 6px; margin: 2px 0;
+  }
+  nav.sidebar a:hover { background: var(--bg-elev2); color: var(--accent); }
+  nav.sidebar .brand {
+    font-weight: 700; font-size: 17px; margin-bottom: 18px;
+    color: var(--text);
+  }
+  nav.sidebar .brand span { color: var(--accent); }
+  main {
+    flex: 1; min-width: 0;
+    padding: 40px 48px;
+    max-width: 1000px;
+  }
+  h1 { font-size: 32px; margin: 0 0 8px; line-height: 1.2; }
+  h2 { font-size: 23px; margin: 48px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 18px; margin: 28px 0 10px; color: var(--accent); }
+  h4 { font-size: 15px; margin: 18px 0 8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 10px 0; padding-left: 24px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--bg-elev2);
+    padding: 1px 6px; border-radius: 4px;
+    font-size: 0.92em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+  .hero {
+    margin: -40px -48px 32px;
+    padding: 48px;
+    background: linear-gradient(135deg, #1a2738 0%, #0f1216 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  .hero .subtitle { color: var(--text-dim); font-size: 17px; margin: 8px 0 0; }
+  .hero .meta { color: var(--text-dim); font-size: 13px; margin-top: 16px; }
+  .callout {
+    background: var(--bg-elev);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin: 18px 0;
+  }
+  .callout.warn { border-left-color: var(--warn); }
+  .callout.bad { border-left-color: var(--bad); }
+  .callout.good { border-left-color: var(--good); }
+  table {
+    width: 100%; border-collapse: collapse; margin: 18px 0;
+    font-size: 13.5px;
+  }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--bg-elev); color: var(--text-dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
+    background: var(--bg-elev2); color: var(--text-dim);
+    margin: 0 4px 4px 0; font-weight: 600;
+  }
+  .pill.good { background: rgba(86,211,100,0.15); color: var(--good); }
+  .pill.warn { background: rgba(210,153,34,0.15); color: var(--warn); }
+  .pill.bad  { background: rgba(248,81,73,0.15); color: var(--bad); }
+  .do, .dont {
+    background: var(--bg-elev);
+    border-left: 3px solid var(--good);
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin: 10px 0;
+  }
+  .dont { border-left-color: var(--bad); }
+  .do strong, .dont strong { display: block; margin-bottom: 4px; }
+  .do .marker { color: var(--good); font-weight: 700; margin-right: 6px; }
+  .dont .marker { color: var(--bad); font-weight: 700; margin-right: 6px; }
+  .ascii {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    overflow-x: auto;
+    margin: 14px 0;
+  }
+  .diagram {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+  .diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  .diagram-caption {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 12.5px;
+    margin-top: 10px;
+    font-style: italic;
+  }
+  .layer-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .layer {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .layer h4 {
+    margin: 0 0 6px;
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .layer ul { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; }
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    nav.sidebar { position: relative; width: 100%; height: auto; }
+    main { padding: 24px; }
+    .hero { margin: -24px -24px 24px; padding: 32px 24px; }
+    .layer-grid { grid-template-columns: 1fr; }
+  }
+  footer { color: var(--text-dim); font-size: 13px; margin-top: 60px; padding: 24px 0 0; border-top: 1px solid var(--border); }
+
+  /* =========================================================================
+     PRINT / PDF STYLES
+     ========================================================================= */
+  @media print {
+    /* Light theme for print + PDF distribution */
+    :root {
+      --bg:        #ffffff;
+      --bg-elev:   #f7f8fa;
+      --bg-elev2:  #edeff3;
+      --border:    #cdd3da;
+      --text:      #1a1f26;
+      --text-dim:  #555c66;
+      --accent:    #0066cc;
+      --accent-strong: #004499;
+      --good:      #2a7a2a;
+      --warn:      #a06a17;
+      --bad:       #c1382a;
+      --code-bg:   #f3f4f7;
+    }
+    html, body { background: #ffffff; color: #1a1f26; font-size: 10.5pt; }
+
+    /* No sidebar in print */
+    nav.sidebar { display: none !important; }
+    .layout { display: block; }
+    main {
+      max-width: 100%;
+      padding: 0 14mm;
+      margin: 0;
+    }
+
+    /* Hero box: tighter for print */
+    .hero {
+      margin: 0 -14mm 18px;
+      padding: 22mm 14mm 14mm;
+      background: linear-gradient(135deg, #eef3fa 0%, #ffffff 100%);
+      border-bottom: 2px solid #0066cc;
+    }
+    .hero h1 { color: #003366; }
+    .hero .subtitle { color: #333; }
+    .hero .meta { color: #555; }
+
+    /* Headings: keep with following content */
+    h1, h2, h3, h4 { page-break-after: avoid; break-after: avoid; }
+    h2 {
+      page-break-before: always;
+      break-before: page;
+      border-bottom: 2px solid #0066cc;
+      color: #003366;
+    }
+    h2:first-of-type, .hero + h2 {
+      page-break-before: avoid;
+      break-before: auto;
+    }
+    h3 { color: #0066cc; }
+
+    /* Atomic blocks - don't split across pages */
+    pre, table, .diagram, .recipe, .do, .dont, .pattern, .callout {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    pre {
+      background: #f3f4f7;
+      border: 1px solid #cdd3da;
+      color: #1a1f26;
+      font-size: 8.5pt;
+    }
+    code {
+      background: #edeff3;
+      color: #1a1f26;
+    }
+
+    table {
+      font-size: 9.5pt;
+    }
+    th { background: #edeff3; color: #1a1f26; }
+    th, td { border-bottom: 1px solid #cdd3da; }
+
+    /* Callout backgrounds */
+    .callout      { background: #f7f8fa; }
+    .callout.warn { background: #fff7e6; }
+    .callout.bad  { background: #fff0ee; }
+    .callout.good { background: #effaf0; }
+
+    .recipe, .do { background: #f7f8fa; }
+    .dont        { background: #fff5f4; }
+    .pattern     { background: #f7f8fa; }
+
+    /* Make link colors visible on white */
+    a { color: #0066cc; }
+
+    /* SVG: make sure the dark-theme fill colors don't render solid black on white */
+    /* The SVGs use inline fills; CSS can't easily override them. We add a light
+       backplate so they remain readable. */
+    .diagram { background: #f7f8fa; border-color: #cdd3da; }
+    .ascii   { background: #f3f4f7; color: #333; border-color: #cdd3da; }
+
+    /* Avoid printing background colors getting clipped */
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+    /* Page setup */
+    @page {
+      size: A4 portrait;
+      margin: 16mm 14mm 18mm;
+    }
+    @page :first { margin-top: 0; }
+
+    footer { margin-top: 24px; border-top: 1px solid #cdd3da; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="sidebar">
+  <div class="brand">AMPS <span>High-Perf Guide</span></div>
+  <h2>Fundamentals</h2>
+  <a href="#intro">Introduction</a>
+  <a href="#concepts">Core concepts</a>
+  <a href="#message-types">Message types</a>
+  <a href="#perf-model">Performance model</a>
+  <h2>Stack tuning</h2>
+  <a href="#hardware">Hardware sizing</a>
+  <a href="#os-tuning">Linux OS tuning</a>
+  <a href="#network">Network configuration</a>
+  <a href="#amps-config">AMPS server config</a>
+  <h2>Design</h2>
+  <a href="#topics">Topic design</a>
+  <a href="#sow">SOW deep dive</a>
+  <a href="#publishers">Publisher patterns</a>
+  <a href="#subscribers">Subscriber patterns</a>
+  <a href="#filters">Filter design</a>
+  <a href="#replication">Replication &amp; HA</a>
+  <h2>Operations</h2>
+  <a href="#observability">Observability</a>
+  <a href="#topology">Topology patterns</a>
+  <a href="#reference-design">Reference design: 5M msg/s</a>
+  <a href="#ec2-deployment">→ Deploy on AWS EC2</a>
+  <a href="#docker-consolidation">→ Docker consolidation (cost)</a>
+  <a href="#style-guide">Style guide (DO/DON'T)</a>
+  <a href="#checklist">Pre-prod checklist</a>
+</nav>
+
+<main>
+  <div class="hero">
+    <h1>High-Performance AMPS</h1>
+    <p class="subtitle">A reference for building low-latency, high-throughput messaging systems on 60East AMPS &mdash; hardware, OS, network, AMPS configuration, and design patterns.</p>
+    <p class="meta">Companion to the project's <a href="amps-guidebook.html">Docker setup &amp; benchmark guidebook</a>. Where that one shows measured numbers on a specific box, this one explains the why and the production knobs.</p>
+  </div>
+
+  <h2 id="intro">Introduction &mdash; what AMPS is, and what it isn't</h2>
+  <p>
+    AMPS (Advanced Message Processing System) is a publish/subscribe messaging engine from 60East
+    Technologies. It is built around three signature ideas:
+  </p>
+  <ol>
+    <li><strong>Server-side content filtering.</strong> Subscribers express interest with topic + a filter expression; AMPS evaluates filters on the server and only delivers matches.</li>
+    <li><strong>State of the World (SOW).</strong> A topic-keyed last-value cache built into the broker. New subscribers can get the current state of every key as a snapshot, then live updates &mdash; on a single subscription.</li>
+    <li><strong>Throughput-shaped wire protocol.</strong> Compact framing, batched sends, no per-message acks unless requested. The reference clients (C++, Java, Python, .NET) are all built on the same C++ engine.</li>
+  </ol>
+  <p>What AMPS is <em>not</em>: a general-purpose message bus, a queueing system that scales to millions of independent queues, an in-memory database, or a stream processor. It's a high-throughput pub/sub broker with strong fan-out, content routing, and a last-value cache.</p>
+
+  <h2 id="concepts">Core concepts &mdash; topics, publishers, subscribers, SOW, queues</h2>
+
+  <h3>The overall data path</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 920 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AMPS data path flow diagram">
+      <defs>
+        <marker id="arr-main" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/>
+        </marker>
+        <marker id="arr-opt" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#d29922"/>
+        </marker>
+        <marker id="arr-ctrl" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8b95a3"/>
+        </marker>
+      </defs>
+
+      <!-- ===== PUBLISHER ===== -->
+      <rect x="20" y="120" width="170" height="140" rx="10"
+            fill="#1d242d" stroke="#2a323d" stroke-width="1.5"/>
+      <text x="105" y="148" text-anchor="middle" fill="#d7dde5"
+            font-family="-apple-system,sans-serif" font-size="14" font-weight="700">Publisher</text>
+      <line x1="35" y1="160" x2="175" y2="160" stroke="#2a323d"/>
+      <text x="105" y="184" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="11.5">client.publish(</text>
+      <text x="105" y="200" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="11.5">    topic, msg)</text>
+      <text x="105" y="225" text-anchor="middle" fill="#6cb6ff"
+            font-family="SF Mono,Menlo,monospace" font-size="11">publish_flush()</text>
+      <text x="105" y="246" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="10" font-style="italic">publish_with_ack()</text>
+
+      <!-- ===== SERVER OUTER ===== -->
+      <rect x="240" y="60" width="460" height="340" rx="12"
+            fill="#161b22" stroke="#6cb6ff" stroke-width="2"/>
+      <text x="470" y="86" text-anchor="middle" fill="#6cb6ff"
+            font-family="-apple-system,sans-serif" font-size="14" font-weight="700">AMPS Server</text>
+
+      <!-- ----- Pipeline stages ----- -->
+      <!-- Parse -->
+      <rect x="262" y="125" width="125" height="68" rx="7"
+            fill="#1d242d" stroke="#2a323d"/>
+      <text x="324" y="150" text-anchor="middle" fill="#d7dde5"
+            font-family="-apple-system,sans-serif" font-size="12.5" font-weight="700">Parse</text>
+      <text x="324" y="168" text-anchor="middle" fill="#8b95a3" font-size="10.5">decode frame,</text>
+      <text x="324" y="182" text-anchor="middle" fill="#8b95a3" font-size="10.5">resolve topic</text>
+
+      <!-- Route & filter -->
+      <rect x="408" y="125" width="125" height="68" rx="7"
+            fill="#1d242d" stroke="#2a323d"/>
+      <text x="470" y="150" text-anchor="middle" fill="#d7dde5"
+            font-family="-apple-system,sans-serif" font-size="12.5" font-weight="700">Route &amp; Filter</text>
+      <text x="470" y="168" text-anchor="middle" fill="#8b95a3" font-size="10.5">topic hash (O(1))</text>
+      <text x="470" y="182" text-anchor="middle" fill="#8b95a3" font-size="10.5">filter scan (O(N))</text>
+
+      <!-- Fan-out / outbound -->
+      <rect x="554" y="125" width="125" height="68" rx="7"
+            fill="#1d242d" stroke="#2a323d"/>
+      <text x="616" y="150" text-anchor="middle" fill="#d7dde5"
+            font-family="-apple-system,sans-serif" font-size="12.5" font-weight="700">Fan-out</text>
+      <text x="616" y="168" text-anchor="middle" fill="#8b95a3" font-size="10.5">per-sub outbound</text>
+      <text x="616" y="182" text-anchor="middle" fill="#8b95a3" font-size="10.5">queue, conflation</text>
+
+      <!-- ----- Optional persistence ----- -->
+      <text x="470" y="226" text-anchor="middle" fill="#d29922"
+            font-family="-apple-system,sans-serif" font-size="10.5" font-weight="700">— OPTIONAL PERSISTENCE —</text>
+
+      <!-- TxLog -->
+      <rect x="288" y="245" width="155" height="64" rx="7"
+            fill="#0b0e12" stroke="#d29922" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <text x="366" y="269" text-anchor="middle" fill="#d29922"
+            font-family="-apple-system,sans-serif" font-size="12.5" font-weight="700">TxLog</text>
+      <text x="366" y="287" text-anchor="middle" fill="#8b95a3" font-size="10.5">on-disk journal,</text>
+      <text x="366" y="300" text-anchor="middle" fill="#8b95a3" font-size="10.5">bookmark replay</text>
+
+      <!-- SOW -->
+      <rect x="498" y="245" width="155" height="64" rx="7"
+            fill="#0b0e12" stroke="#d29922" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <text x="576" y="269" text-anchor="middle" fill="#d29922"
+            font-family="-apple-system,sans-serif" font-size="12.5" font-weight="700">SOW</text>
+      <text x="576" y="287" text-anchor="middle" fill="#8b95a3" font-size="10.5">mmap'd last-value</text>
+      <text x="576" y="300" text-anchor="middle" fill="#8b95a3" font-size="10.5">cache, key-indexed</text>
+
+      <!-- Server caption -->
+      <text x="470" y="345" text-anchor="middle" fill="#8b95a3" font-size="11">
+        every message: parse → route → enqueue per matching subscription
+      </text>
+      <text x="470" y="362" text-anchor="middle" fill="#8b95a3" font-size="11">
+        in parallel: write to TxLog (durability) / SOW (state cache) if topic declared
+      </text>
+
+      <!-- ===== SUBSCRIBER ===== -->
+      <rect x="750" y="120" width="170" height="140" rx="10"
+            fill="#1d242d" stroke="#2a323d" stroke-width="1.5"/>
+      <text x="835" y="148" text-anchor="middle" fill="#d7dde5"
+            font-family="-apple-system,sans-serif" font-size="14" font-weight="700">Subscriber</text>
+      <line x1="765" y1="160" x2="905" y2="160" stroke="#2a323d"/>
+      <text x="835" y="184" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="11.5">subscribe(</text>
+      <text x="835" y="200" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="11.5">  topic, filter)</text>
+      <text x="835" y="223" text-anchor="middle" fill="#6cb6ff"
+            font-family="SF Mono,Menlo,monospace" font-size="11">on_message(m)</text>
+      <text x="835" y="246" text-anchor="middle" fill="#8b95a3"
+            font-family="SF Mono,Menlo,monospace" font-size="10" font-style="italic">bookmark_subscribe()</text>
+
+      <!-- ===== MESSAGE FLOW ARROWS ===== -->
+      <!-- Publisher → Parse -->
+      <line x1="190" y1="160" x2="259" y2="160"
+            stroke="#6cb6ff" stroke-width="2.5" marker-end="url(#arr-main)"/>
+      <text x="224" y="151" text-anchor="middle" fill="#d7dde5"
+            font-size="10.5" font-weight="600">publish</text>
+      <text x="224" y="175" text-anchor="middle" fill="#8b95a3"
+            font-size="9.5">TCP / amps</text>
+
+      <!-- Parse → Route -->
+      <line x1="388" y1="160" x2="406" y2="160"
+            stroke="#6cb6ff" stroke-width="2.5" marker-end="url(#arr-main)"/>
+
+      <!-- Route → Fan-out -->
+      <line x1="534" y1="160" x2="552" y2="160"
+            stroke="#6cb6ff" stroke-width="2.5" marker-end="url(#arr-main)"/>
+
+      <!-- Fan-out → Subscriber -->
+      <line x1="680" y1="160" x2="749" y2="160"
+            stroke="#6cb6ff" stroke-width="2.5" marker-end="url(#arr-main)"/>
+      <text x="714" y="151" text-anchor="middle" fill="#d7dde5"
+            font-size="10.5" font-weight="600">deliver</text>
+      <text x="714" y="175" text-anchor="middle" fill="#8b95a3"
+            font-size="9.5">TCP / amps</text>
+
+      <!-- ===== OPTIONAL PERSISTENCE BRANCHES ===== -->
+      <!-- Route → TxLog -->
+      <path d="M 440 193 Q 410 218 380 245"
+            stroke="#d29922" stroke-width="1.6" fill="none" stroke-dasharray="4 3"
+            marker-end="url(#arr-opt)"/>
+      <!-- Route → SOW -->
+      <path d="M 500 193 Q 540 218 565 245"
+            stroke="#d29922" stroke-width="1.6" fill="none" stroke-dasharray="4 3"
+            marker-end="url(#arr-opt)"/>
+
+      <!-- ===== CONTROL / ACK ARROWS ===== -->
+      <!-- Subscriber → Server (subscribe registration), light/dashed -->
+      <path d="M 750 240 Q 600 270 540 213"
+            stroke="#8b95a3" stroke-width="1" fill="none" stroke-dasharray="3 2"
+            marker-end="url(#arr-ctrl)"/>
+      <text x="645" y="270" text-anchor="middle" fill="#8b95a3"
+            font-size="9.5" font-style="italic">register (topic, filter)</text>
+
+      <!-- Server → Publisher (optional ack) -->
+      <line x1="259" y1="250" x2="195" y2="250"
+            stroke="#8b95a3" stroke-width="1" stroke-dasharray="3 2"
+            marker-end="url(#arr-ctrl)"/>
+      <text x="227" y="266" text-anchor="middle" fill="#8b95a3"
+            font-size="9.5" font-style="italic">ack (opt)</text>
+
+      <!-- ===== LEGEND ===== -->
+      <g transform="translate(40, 410)">
+        <line x1="0" y1="0" x2="24" y2="0" stroke="#6cb6ff" stroke-width="2.5"
+              marker-end="url(#arr-main)"/>
+        <text x="34" y="4" fill="#d7dde5" font-size="11">message flow</text>
+
+        <line x1="180" y1="0" x2="204" y2="0" stroke="#d29922" stroke-width="1.6"
+              stroke-dasharray="4 3" marker-end="url(#arr-opt)"/>
+        <text x="214" y="4" fill="#d7dde5" font-size="11">optional persistence (TxLog / SOW)</text>
+
+        <line x1="510" y1="0" x2="534" y2="0" stroke="#8b95a3" stroke-width="1"
+              stroke-dasharray="3 2" marker-end="url(#arr-ctrl)"/>
+        <text x="544" y="4" fill="#d7dde5" font-size="11">control / ack</text>
+      </g>
+    </svg>
+    <div class="diagram-caption">
+      One message: publisher → server (parse, route, optionally persist to TxLog &amp; SOW) → fan-out → matching subscribers.
+    </div>
+  </div>
+
+  <h3>Topic</h3>
+  <p>A named channel that messages flow through. Topics can be ad-hoc (no declaration in
+  config — publish to them, subscribe to them) or declared as <strong>SOW topics</strong>
+  / <strong>Queue topics</strong> / <strong>Conflated topics</strong> / <strong>View
+  topics</strong>, each of which adds behavior.</p>
+  <ul>
+    <li><strong>Topic name:</strong> any string. AMPS treats subscribe topics as <em>regex</em>
+        by default, so <code>.</code>, <code>*</code>, <code>?</code> are special. Use
+        regex-safe separators (<code>_</code> or <code>:</code>) or anchor with
+        <code>^…$</code>.</li>
+    <li><strong>Publishing</strong> is always to a literal topic.</li>
+    <li><strong>Subscribing</strong> matches a regex against published topic names. One
+        message can match many subscriptions; AMPS fan-outs accordingly.</li>
+  </ul>
+
+  <h3>Publisher</h3>
+  <p>A connected client that calls <code>publish(topic, body)</code>. Publishers don't subscribe
+  to anything by default. Two important publish primitives:</p>
+  <ul>
+    <li><strong><code>publish(topic, msg)</code></strong> &mdash; fire-and-forget. Fast.
+        No persistence, no per-message ack.</li>
+    <li><strong><code>publish_with_ack(topic, msg)</code></strong> &mdash; AMPS confirms when
+        the message has been processed (and persisted to TxLog if configured). Slower but
+        guarantees acceptance.</li>
+    <li><strong><code>publish_flush()</code></strong> &mdash; block until in-flight bytes are
+        drained to the server. Critical for bounded buffering in long publish loops.</li>
+  </ul>
+
+  <h3>Subscriber</h3>
+  <p>A connected client that calls one of:</p>
+  <ul>
+    <li><strong><code>subscribe(handler, topic, filter=None)</code></strong> &mdash; live updates only.
+        For an existing SOW topic this skips the snapshot.</li>
+    <li><strong><code>sow_and_subscribe(handler, topic, filter=None)</code></strong> &mdash;
+        snapshot from SOW (with <code>group_begin</code> / <code>group_end</code> framing) then live.</li>
+    <li><strong><code>bookmark_subscribe(handler, topic, bookmark)</code></strong> &mdash;
+        resume from a recorded sequence id. Combine with a <code>BookmarkStore</code> for
+        crash-safe at-least-once delivery.</li>
+    <li><strong><code>sow(handler, topic, filter=None)</code></strong> &mdash; one-shot snapshot, no live.</li>
+  </ul>
+
+  <h3>SOW (State of the World)</h3>
+  <p>A topic-keyed last-value cache, declared in <code>config.xml</code>. Messages
+  published to a SOW topic are stored, keyed on a configured JSON path; re-publishing the
+  same key <em>updates</em> the existing record. Storage is memory-mapped files (so reads
+  are at memory speed once warm) and survives broker restarts.</p>
+
+  <h3>Queue topic</h3>
+  <p>Like a topic but with competing-consumer semantics: each message is delivered to
+  <em>one</em> of the subscribers, with explicit ack and configurable redelivery on
+  ack-timeout. Useful for distributing work across stateless workers.</p>
+
+  <h3>View topic</h3>
+  <p>A topic materialized by the server from one or more SOW topics, with optional
+  transformation (projection, filter, aggregation). Other clients subscribe to the view
+  by name without knowing the underlying SOW.</p>
+
+  <h3>Conflated topic</h3>
+  <p>A subscription option: server coalesces multiple updates per key per interval into the
+  latest, dropping intermediate values. Lets one slow consumer stay connected without
+  back-pressuring the publisher.</p>
+
+  <h3>Transaction log (TxLog)</h3>
+  <p>An on-disk journal of every message processed for configured topics. Enables
+  bookmark-based replay, durable publish acks, and replication. Configured under
+  <code>&lt;TransactionLog&gt;</code> in server XML.</p>
+
+  <h2 id="message-types">Message types &mdash; pick the lightest one that filters</h2>
+  <p>The wire format affects both server CPU (parsing, filter evaluation) and bandwidth
+  (payload size). AMPS supports several:</p>
+
+  <table>
+    <thead><tr><th>Type</th><th>Filterable</th><th>Typical size vs equivalent JSON</th><th>When to use</th></tr></thead>
+    <tbody>
+      <tr><td><code>binary</code></td><td>No</td><td>Smallest</td><td>Pass-through bytes, no content filtering, max throughput.</td></tr>
+      <tr><td><code>nvfix</code></td><td>Yes (NV pair index)</td><td>0.4&ndash;0.6×</td><td>Field-based filtering with low parse overhead. Strong default for high-throughput systems.</td></tr>
+      <tr><td><code>fix</code></td><td>Yes</td><td>0.4&ndash;0.6×</td><td>Financial / trading systems using the FIX wire format natively.</td></tr>
+      <tr><td><code>fixml</code> / <code>xml</code></td><td>Yes (XPath)</td><td>1.2&ndash;1.5×</td><td>Compliance / regulatory feeds where the format is mandated.</td></tr>
+      <tr><td><code>json</code></td><td>Yes (XPath)</td><td>1.0× (reference)</td><td>Human-debuggable, polyglot integrations, easy schema evolution.</td></tr>
+      <tr><td><code>msgpack</code> / <code>bson</code></td><td>Yes</td><td>0.6&ndash;0.8×</td><td>Compact JSON-equivalent for tighter binary representation.</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>The rule:</strong> if you control both ends, use <code>nvfix</code> or
+  <code>binary</code>. JSON is convenient but its parsing cost dominates server CPU at high
+  throughput &mdash; expect 2&ndash;3× higher server throughput on identical hardware after
+  switching JSON → NVFIX.</p>
+
+  <h2 id="perf-model">A mental model for AMPS performance &mdash; where time goes</h2>
+  <p>Every message moves through four layers. Performance optimization is identifying
+  which layer is the bottleneck for your workload, then tuning that one:</p>
+
+  <div class="layer-grid">
+    <div class="layer">
+      <h4>1. Hardware</h4>
+      <ul>
+        <li>CPU cycles &amp; cache</li>
+        <li>RAM bandwidth</li>
+        <li>NIC throughput</li>
+        <li>Storage IOPS (SOW, TxLog)</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <h4>2. Operating system</h4>
+      <ul>
+        <li>TCP stack tuning</li>
+        <li>File descriptor limits</li>
+        <li>CPU governor / affinity</li>
+        <li>NUMA placement</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <h4>3. AMPS server</h4>
+      <ul>
+        <li>Transport buffers</li>
+        <li>Filter pipeline cost</li>
+        <li>SOW write/read</li>
+        <li>Logging overhead</li>
+      </ul>
+    </div>
+    <div class="layer">
+      <h4>4. Application</h4>
+      <ul>
+        <li>Routing pattern (per-topic vs filter)</li>
+        <li>Message format</li>
+        <li>Publish cadence &amp; flush</li>
+        <li>Subscriber callback work</li>
+      </ul>
+    </div>
+  </div>
+
+  <p>Most real-world AMPS deployments are bottlenecked in <strong>layer 4</strong>
+  (application design) followed by <strong>layer 3</strong> (filter cost) before
+  hardware or OS ever become the limit. Spend the optimization budget accordingly.</p>
+
+  <h2 id="hardware">Hardware sizing</h2>
+
+  <h3>CPU</h3>
+  <ul>
+    <li><strong>Frequency over core count</strong> for low-latency single-stream workloads.
+        AMPS server is heavily threaded but the per-message critical path is serialized;
+        4.0&nbsp;GHz boost matters more than a 32-core/2.5&nbsp;GHz chip.</li>
+    <li><strong>Large L2/L3 caches</strong> help SOW workloads where the working set fits.
+        Modern x86 server SKUs (32&ndash;64&nbsp;MB L3) are a sweet spot.</li>
+    <li><strong>Avoid hyperthreads on the AMPS process</strong> for latency-sensitive
+        systems. Pin AMPS to physical cores; reserve siblings for OS / network IRQs or
+        leave them empty.</li>
+    <li><strong>NUMA awareness:</strong> on dual-socket systems, run AMPS on the socket
+        whose NIC and SOW disk are attached. Cross-socket memory traffic adds 100&ndash;200&nbsp;ns
+        per access.</li>
+  </ul>
+
+  <h3>Memory</h3>
+  <ul>
+    <li>Plan: AMPS base RSS + per-conn (~2&nbsp;MB) + SOW size + outbound queue headroom +
+        page cache for journal.</li>
+    <li><strong>Examples:</strong>
+      <ul>
+        <li>10k subs + 100 GB SOW + journaling: 128&nbsp;GB.</li>
+        <li>Low-latency single-host bench: 32&nbsp;GB is plenty.</li>
+      </ul>
+    </li>
+    <li><strong>DDR speed matters:</strong> AMPS is memory-bandwidth-bound under heavy SOW
+        traffic. Higher-clocked memory and balanced channel population pay off.</li>
+  </ul>
+
+  <h3>Storage</h3>
+  <ul>
+    <li><strong>NVMe for SOW &amp; TxLog.</strong> Spinning disks will choke under sustained
+        write load and journal-rotation IO. SATA SSD is acceptable for non-critical paths.</li>
+    <li><strong>Separate devices</strong> for SOW and TxLog if you can &mdash; sequential
+        journal writes shouldn't compete with random SOW page writes.</li>
+    <li><strong>Filesystem:</strong> ext4 or XFS. Mount with <code>noatime</code>; XFS for
+        large files / high IOPS.</li>
+    <li>Run <code>amps_bio_perf_test</code> (shipped in <code>/opt/amps/bin/</code>) to
+        characterize raw write throughput before sizing for journal load.</li>
+  </ul>
+
+  <h3>Network</h3>
+  <ul>
+    <li><strong>10&nbsp;GbE minimum</strong> for production. AMPS routinely saturates 10&nbsp;Gbps
+        at ~1.2&nbsp;M msg/s for 1&nbsp;KB messages on hot hardware. 25/100&nbsp;GbE for
+        wide-fan-out clusters.</li>
+    <li><strong>Mellanox / Intel NICs</strong> with multi-queue (RSS) and SR-IOV / VMQ
+        support. Avoid older 1&nbsp;GbE consumer NICs.</li>
+    <li><strong>Separate networks:</strong> client traffic, replication, and management on
+        different VLANs or interfaces. Stops a noisy admin tool from disrupting the trading
+        path.</li>
+    <li><strong>Kernel bypass</strong> (Solarflare Onload, DPDK) &mdash; an optional final
+        push for HFT-class latency. AMPS works on top of Onload without code changes;
+        expect 5&ndash;15&nbsp;µs latency improvement per hop.</li>
+  </ul>
+
+  <h2 id="os-tuning">Linux OS tuning</h2>
+  <p>AMPS is built for Linux. These tunings apply to the host running <code>ampServer</code>
+  AND any host running heavy client workloads (publishers / subscribers). Most go in
+  <code>/etc/sysctl.d/99-amps.conf</code> + <code>/etc/security/limits.d/99-amps.conf</code>.</p>
+
+  <h3>File descriptors</h3>
+  <pre><code># /etc/security/limits.d/99-amps.conf
+amps    soft    nofile    1048576
+amps    hard    nofile    1048576
+amps    soft    nproc     65535
+amps    hard    nproc     65535
+amps    soft    memlock   unlimited
+amps    hard    memlock   unlimited
+
+# Verify after re-login: ulimit -n / -u / -l
+# Or for systemd-managed services, set LimitNOFILE= in the unit file.</code></pre>
+  <p>You need ~2× total connection count in <code>nofile</code> headroom (each TCP socket
+  is one fd, plus pipes and internal AMPS files). For a 10k-subscriber broker, 65536 is too
+  low; 1M is safe.</p>
+
+  <h3>TCP stack</h3>
+  <pre><code># /etc/sysctl.d/99-amps.conf
+
+# Receive / send buffer max (4-16 MB for high-throughput)
+net.core.rmem_max                = 16777216
+net.core.wmem_max                = 16777216
+net.core.rmem_default            =  4194304
+net.core.wmem_default            =  4194304
+
+# Auto-tuning range: min, default, max (TCP)
+net.ipv4.tcp_rmem                = 4096 87380 16777216
+net.ipv4.tcp_wmem                = 4096 65536 16777216
+
+# Connection queue depth (raise before TCP/listen backlog warnings)
+net.core.somaxconn               = 65535
+net.ipv4.tcp_max_syn_backlog     = 65535
+
+# Per-CPU NIC rx queue depth (raise on 10GbE+)
+net.core.netdev_max_backlog      = 65535
+
+# Ephemeral port range (more headroom for many outbound conns)
+net.ipv4.ip_local_port_range     = 10000 65535
+
+# Reuse TIME_WAIT sockets faster (safe with timestamping enabled)
+net.ipv4.tcp_tw_reuse            = 1
+net.ipv4.tcp_fin_timeout         = 15
+
+# Disable slow-start after idle (RFC 2861) — better for bursty workloads
+net.ipv4.tcp_slow_start_after_idle = 0
+
+# TCP fast open (lower handshake latency for repeated connects)
+net.ipv4.tcp_fastopen            = 3
+
+# File limit at the kernel level
+fs.file-max                      = 2097152
+
+# Apply: sudo sysctl --system</code></pre>
+
+  <div class="callout warn">
+    <strong>The kernel may silently cap.</strong> <code>SO_RCVBUF</code> / <code>SO_SNDBUF</code>
+    requested by AMPS' Transport config is clamped to <code>net.core.{r,w}mem_max</code>.
+    Always set the kernel max ≥ your AMPS Transport buffer.
+  </div>
+
+  <h3>Memory &amp; swap</h3>
+  <pre><code># /etc/sysctl.d/99-amps.conf
+
+# Don't swap unless absolutely necessary
+vm.swappiness                    = 0
+
+# Allow large mappings without artificial limit (SOW is mmap)
+vm.max_map_count                 = 1048576
+
+# Overcommit policy (AMPS docs explicitly recommend 0 = heuristic)
+vm.overcommit_memory             = 0
+
+# Dirty page tuning for write-heavy SOW / journal
+vm.dirty_background_ratio        = 5
+vm.dirty_ratio                   = 20
+vm.dirty_writeback_centisecs     = 500</code></pre>
+  <p>Disable transparent huge pages for AMPS &mdash; or set to <code>madvise</code>:</p>
+  <pre><code>echo never &gt; /sys/kernel/mm/transparent_hugepage/enabled
+echo never &gt; /sys/kernel/mm/transparent_hugepage/defrag
+# Persist via tuned profile or grub kernel cmdline transparent_hugepage=never</code></pre>
+
+  <h3>CPU governor &amp; affinity</h3>
+  <pre><code># Performance governor (no scaling — full clock at all times)
+for c in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+  echo performance | sudo tee $c
+done
+
+# Or persistently via cpupower:
+sudo cpupower frequency-set --governor performance
+
+# IRQ affinity: keep network IRQs on cores AMPS does NOT use
+# Example: AMPS on cores 4-15, IRQs on cores 0-3
+sudo systemctl stop irqbalance
+for irq in $(grep eth0 /proc/interrupts | awk '{print $1}' | tr -d ':'); do
+  echo f &gt; /proc/irq/$irq/smp_affinity   # cores 0-3
+done
+
+# CPU isolation: dedicate cores 4-15 to AMPS, no kernel scheduling
+# Add to grub kernel cmdline: isolcpus=4-15 nohz_full=4-15 rcu_nocbs=4-15
+# Then pin AMPS:
+sudo taskset -c 4-15 /opt/amps/bin/ampServer /etc/amps/config.xml</code></pre>
+
+  <h3>NUMA</h3>
+  <p>On multi-socket boxes, find which NUMA node owns your NIC and SOW disk, then pin AMPS there:</p>
+  <pre><code># What node is the NIC on?
+cat /sys/class/net/eth0/device/numa_node
+
+# What node owns /var/lib/amps/sow?
+df /var/lib/amps/sow                # → device, then:
+cat /sys/block/&lt;dev&gt;/device/numa_node
+
+# Run AMPS pinned to that node
+sudo numactl --cpunodebind=0 --membind=0 /opt/amps/bin/ampServer config.xml</code></pre>
+
+  <h2 id="network">Network configuration</h2>
+
+  <h3>NIC tuning</h3>
+  <pre><code># Larger ring buffers (default often 256-512, raise to 4096)
+sudo ethtool -G eth0 rx 4096 tx 4096
+
+# Enable RSS hashing on multi-queue NICs
+sudo ethtool -X eth0 equal 16
+
+# Enable offloads (usually on by default)
+sudo ethtool -K eth0 tso on gso on gro on lro off
+# Note: disable LRO on AMPS server side (interferes with low-latency frames)
+
+# Coalescing — trade throughput for latency. For low-latency:
+sudo ethtool -C eth0 rx-usecs 1 rx-frames 4
+# For throughput:
+sudo ethtool -C eth0 rx-usecs 50 rx-frames 32</code></pre>
+
+  <h3>Socket options on AMPS &lt;Transport&gt;</h3>
+  <pre><code>&lt;Transports&gt;
+  &lt;Transport&gt;
+    &lt;Name&gt;client-tcp&lt;/Name&gt;
+    &lt;Type&gt;tcp&lt;/Type&gt;
+    &lt;InetAddr&gt;0.0.0.0:9007&lt;/InetAddr&gt;
+    &lt;Protocol&gt;amps&lt;/Protocol&gt;
+
+    &lt;!-- SO_RCVBUF / SO_SNDBUF — match or exceed your peak in-flight bytes --&gt;
+    &lt;ReceiveBufferSize&gt;16777216&lt;/ReceiveBufferSize&gt;
+    &lt;SendBufferSize&gt;16777216&lt;/SendBufferSize&gt;
+
+    &lt;!-- Disable Nagle. Always TRUE for AMPS. --&gt;
+    &lt;TcpNoDelay&gt;true&lt;/TcpNoDelay&gt;
+
+    &lt;!-- TCP keepalive — detect dead connections faster than the 2-hour default --&gt;
+    &lt;TcpKeepAlive&gt;true&lt;/TcpKeepAlive&gt;
+
+    &lt;!-- SO_REUSEADDR — clean restart, no "Address already in use" delays --&gt;
+    &lt;ReuseAddr&gt;true&lt;/ReuseAddr&gt;
+  &lt;/Transport&gt;
+&lt;/Transports&gt;</code></pre>
+
+  <h3>Jumbo frames</h3>
+  <p>If client and server are on the same isolated network, set MTU to 9000 on every hop:</p>
+  <pre><code>sudo ip link set eth0 mtu 9000
+# Persist in /etc/sysconfig/network-scripts/ifcfg-eth0 (RHEL/CentOS)
+# or /etc/network/interfaces (Debian/Ubuntu) or netplan.</code></pre>
+  <p>Jumbo frames reduce per-byte CPU overhead by ~6× (one frame carries six 1500-byte
+  worth of payload). Only beneficial when you control the whole path; mixed MTU networks
+  will silently fragment or drop.</p>
+
+  <h3>Network segmentation</h3>
+  <ul>
+    <li><strong>Client traffic</strong> on its own VLAN / NIC. This is your main pub/sub path.</li>
+    <li><strong>Replication traffic</strong> on a dedicated NIC. Replication can saturate a
+        link; isolating it stops it from blocking client traffic during catch-up.</li>
+    <li><strong>Management / admin</strong> on a separate cable. Galvanometer / monitoring
+        should never share bandwidth with hot paths.</li>
+  </ul>
+
+  <h3>Kernel bypass (advanced)</h3>
+  <p>For HFT-class latency (sub-10&nbsp;µs end-to-end on the wire):</p>
+  <ul>
+    <li><strong>Solarflare Onload</strong> — drop-in via <code>LD_PRELOAD</code>; AMPS gets
+        ~5&nbsp;µs lower latency per hop without code changes.</li>
+    <li><strong>DPDK</strong> — full bypass; requires AMPS-side or proxy integration. Not
+        natively supported as of 5.x. Mostly used by AMPS-adjacent tooling, not the broker.</li>
+    <li><strong>RDMA / RoCE</strong> — relevant for replication between AMPS instances; lower
+        CPU and latency than TCP. Vendor support varies.</li>
+  </ul>
+
+  <h2 id="amps-config">AMPS server configuration &mdash; the high-impact knobs</h2>
+
+  <h3>Logging</h3>
+  <pre><code>&lt;Logging&gt;
+  &lt;Target&gt;
+    &lt;Protocol&gt;file&lt;/Protocol&gt;
+    &lt;Level&gt;warning&lt;/Level&gt;          &lt;!-- never 'info' on hot paths --&gt;
+    &lt;FileName&gt;/var/log/amps/amps-%Y-%m-%dT%H:%M:%S.log&lt;/FileName&gt;
+    &lt;RotationThreshold&gt;500MB&lt;/RotationThreshold&gt;
+    &lt;IncludeErrors&gt;00-0015&lt;/IncludeErrors&gt;   &lt;!-- include the "started" message --&gt;
+  &lt;/Target&gt;
+&lt;/Logging&gt;</code></pre>
+  <p>Log level <code>info</code> can cost 5&ndash;15% throughput on busy servers. Use
+  <code>warning</code> or <code>error</code> in production; rely on metrics for ongoing
+  visibility.</p>
+
+  <h3>Admin port</h3>
+  <p>Keep <code>&lt;Admin&gt;</code> on its own port (default 8085). Galvanometer queries can
+  themselves cost CPU; binding admin to a separate management interface or rate-limiting at
+  the firewall stops a dashboard refresh from impacting production traffic.</p>
+
+  <h3>Processors</h3>
+  <p>AMPS spawns thread pools for different message-processing stages. The defaults are
+  usually fine; tune only if profiling shows a stage queueing.</p>
+
+  <h3>Verify before reloading</h3>
+  <pre><code>ampServer --verify-config /etc/amps/config.xml</code></pre>
+  <p>Catches XML syntax errors and unknown elements <em>without</em> stopping the running
+  server. Always run this in CI before deploying a config change.</p>
+
+  <h2 id="topics">Topic design</h2>
+
+  <h3>Naming conventions</h3>
+  <ul>
+    <li><strong>Use a hierarchy:</strong> <code>orders_us_AAPL</code>, <code>events_audit_security</code>.
+        Lets you wildcard-subscribe at any level later.</li>
+    <li><strong>Avoid regex metacharacters in topic names:</strong> <code>.</code>, <code>*</code>,
+        <code>?</code>, <code>+</code>, <code>{</code>, <code>[</code>, <code>(</code>, <code>|</code>.
+        Use <code>_</code> or <code>:</code> as separators.</li>
+    <li><strong>Lowercase by convention.</strong> AMPS is case-sensitive; case-mixed names invite typos.</li>
+    <li><strong>Embed routing key in the topic name, not just in the message.</strong>
+        <code>positions_ACME001</code> not <code>positions</code> with <code>account_id</code>
+        field. Topic-hash dispatch is O(1); content-filter dispatch is O(N).</li>
+  </ul>
+
+  <h3>Cardinality</h3>
+  <p>Small topic count + content filters works fine up to ~100 subscriptions per filtered
+  topic. Past that, switch to per-key topic routing:</p>
+
+  <table>
+    <thead><tr><th>Distinct routing keys</th><th>Recommendation</th></tr></thead>
+    <tbody>
+      <tr><td>1 (one big firehose)</td><td>Single topic + conflation for slow consumers</td></tr>
+      <tr><td>2&ndash;100</td><td>Content filter on a single topic is fine</td></tr>
+      <tr><td>100&ndash;10,000</td><td>Per-topic routing (one topic per key); ad-hoc, no declaration needed</td></tr>
+      <tr><td>10,000+</td><td>Per-topic routing + topic prefixing for namespace management. Watch open-fd count on subscribers.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>When to declare a SOW topic</h3>
+  <p>Declare as SOW when <strong>any</strong> of:</p>
+  <ul>
+    <li>New subscribers need a snapshot of current state, not just future updates.</li>
+    <li>You want re-publishes with the same key to update, not append.</li>
+    <li>You need server-side queries like <code>SELECT * FROM topic WHERE /field = X</code>.</li>
+    <li>You want broker-resident durable last-value cache that survives restarts.</li>
+  </ul>
+  <p>Otherwise, ad-hoc topics are simpler and avoid SOW write overhead.</p>
+
+  <h2 id="sow">SOW deep dive</h2>
+
+  <h3>How SOW is stored</h3>
+  <p>Each SOW topic is a memory-mapped file at the configured <code>&lt;FileName&gt;</code>.
+  AMPS uses a slab allocator: records are grouped into slabs (default 64 MB), each holding
+  many fixed-size record cells. Updates are in-place writes to the mapped region; the kernel
+  handles writeback to disk.</p>
+
+  <h3>Key selection</h3>
+  <ul>
+    <li><strong>Cardinality:</strong> the key field should produce one row per "thing you
+        care about". Order_id, position_id, account_id are typical. Booleans or status
+        enums are wrong (you'll have 2-5 rows that get rewritten constantly).</li>
+    <li><strong>Filter alignment:</strong> if subscribers will use <code>WHERE /account_id = 'X'</code>,
+        key the SOW on <code>/account_id</code>. AMPS can then short-circuit the filter via
+        the key index for snapshots.</li>
+    <li><strong>Stability:</strong> the key should not change. If <code>order_status</code>
+        is part of the key, updating status creates a new row instead of updating &mdash; almost
+        always a bug.</li>
+    <li><strong>Composite keys:</strong> declare multiple <code>&lt;Key&gt;</code> tags or use
+        a synthetic key field built by the publisher.</li>
+  </ul>
+
+  <h3>Sizing</h3>
+  <pre><code># File size at steady state ≈ row count × (avg record size + slab overhead)
+# Example: 10M rows × ~1200 bytes/record = 12 GB. Add 50% for slab headroom: 18 GB.
+# Memory: SOW is mmapped, so RSS grows with active working set, not full file.
+# Use vmstat / pmap to watch resident pages during load.</code></pre>
+
+  <h3>Reading from SOW</h3>
+  <ul>
+    <li><code>sow(handler, topic, filter)</code> &mdash; one-shot snapshot.</li>
+    <li><code>sow_and_subscribe(handler, topic, filter)</code> &mdash; snapshot + live tail.</li>
+    <li>Both deliver a <code>group_begin</code>, then matching rows, then <code>group_end</code>.
+        Handler code should branch on <code>get_command()</code>.</li>
+  </ul>
+
+  <h3>SOW write cost in practice</h3>
+  <p>An update is: parse → match topic → look up key in index → write/update the record's
+  slab cell. The dominant cost is the parse + index lookup; the disk write is async via the
+  page cache. <strong>Don't declare SOW unless you'll use it.</strong> Live pub/sub on
+  non-SOW topics skips this path entirely.</p>
+
+  <h2 id="publishers">Publisher patterns</h2>
+
+  <h3>Hot loop, periodic flush</h3>
+  <pre><code>FLUSH_EVERY = 100   # publishes between flushes
+
+for msg in stream:
+    client.publish(topic, msg)
+    n += 1
+    if n % FLUSH_EVERY == 0:
+        client.publish_flush()     # blocks until in-flight drains</code></pre>
+  <p>Without periodic flushes, AMPS' server-side outbound queues fill, the server stops
+  reading from the publisher, the publisher's local TCP send buffer overflows, and AMPS
+  disconnects the publisher with <code>error: The connection is closed</code>. Always flush
+  every 50&ndash;500 publishes; the right number depends on consumer drain rate.</p>
+
+  <h3>Pre-build payloads</h3>
+  <p>If your hot publish loop is constructing JSON / NVFIX per message, you'll burn 30&ndash;70%
+  of publisher CPU on string formatting. Precompute templates per routing key, then only
+  rewrite the timestamp / sequence field on each publish:</p>
+  <pre><code>tmpl = {k: build_template_for(k) for k in keys}      # per-key static skeleton
+
+for k, ts, data in stream:
+    msg = stamp(tmpl[k], ts)     # just rewrite the ts field
+    client.publish(topic_for(k), msg)</code></pre>
+
+  <h3>Durable publish (at-least-once)</h3>
+  <pre><code>store = AMPS.PublishStore("publisher.bin")
+client = AMPS.HAClient("durable-pub")
+client.set_publish_store(store)
+client.connect(...)
+client.logon()
+client.publish(topic, msg)     # written to local disk first, then sent</code></pre>
+  <p>Combined with server-side <code>&lt;TransactionLog&gt;</code> on the topic, this gives
+  end-to-end at-least-once. Cost: ~10&ndash;20% publish throughput.</p>
+
+  <h3>Batching</h3>
+  <p>For very high message rates with small messages, the C++ / Java clients support
+  <code>publish_with_buffer</code> &mdash; the client batches into TCP segments. Python's
+  performance ceiling is reached well before this becomes the limit.</p>
+
+  <h2 id="subscribers">Subscriber patterns</h2>
+
+  <h3>Handler discipline</h3>
+  <div class="do"><span class="marker">DO</span><strong>Keep callbacks short.</strong>
+    Grab the data, stamp receive time if needed, hand off:
+<pre><code>def on_msg(m):
+    data = m.get_data()
+    pool.submit(process, data)</code></pre>
+  </div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Do work in the callback thread.</strong>
+    AMPS' Python client invokes callbacks serially on its single reader thread.
+    Database calls, file I/O, locks, anything blocking — they all throttle that
+    subscription's throughput linearly.
+  </div>
+
+  <h3>Connection multiplexing</h3>
+  <ul>
+    <li><strong>One Client, many subscriptions:</strong> all subscriptions share a TCP
+        connection and the reader thread. Lower OS overhead but a slow subscription can
+        starve fast ones.</li>
+    <li><strong>One Client per subscription:</strong> isolation, parallelism (one thread per
+        Client). Higher fd / memory cost.</li>
+    <li><strong>For 10k+ subscriptions:</strong> spread across <em>processes</em>, not
+        threads. Python's GIL + 10k threads in one process is unmanageable.</li>
+  </ul>
+
+  <h3>Bookmark-based recovery</h3>
+  <pre><code>bookmark_store = AMPS.MMapBookmarkStore("sub.bookmarks")
+client = AMPS.HAClient("durable-sub")
+client.set_bookmark_store(bookmark_store)
+client.bookmark_subscribe(on_msg, topic,
+                          AMPS.Client.BOOKMARK_MOST_RECENT)</code></pre>
+  <p>Resumes from the last-processed message on reconnect. Required for production
+  subscriptions that can't miss messages during transient broker / network failures.
+  Server-side requires <code>&lt;TransactionLog&gt;</code> on the topic.</p>
+
+  <h3>Conflation</h3>
+  <pre><code>client.subscribe(on_msg, "live_quotes", options="conflation=100ms")</code></pre>
+  <p>Subscriber gets at most one update per key per 100 ms. Server drops intermediate
+  values. Use when the subscriber only needs "current state", not full history (dashboards,
+  UI screens, position viewers).</p>
+
+  <h3>Projection</h3>
+  <pre><code>client.subscribe(on_msg, "orders", options="returns=(/symbol,/price,/qty)")</code></pre>
+  <p>Cuts subscriber bandwidth by N× where N is the projection ratio. The server still
+  parses the full message but the wire payload to the subscriber is reduced.</p>
+
+  <h2 id="filters">Filter design &mdash; the most expensive design decision</h2>
+
+  <h3>The O(N) problem</h3>
+  <p>AMPS evaluates every active filter against every published message on the matched
+  topic. With <em>N</em> subscriptions filtering on the same topic, every publish costs
+  <em>N</em> filter evaluations. Throughput drops linearly with subscription count.</p>
+  <p>For N &lt; 100 this is fine. For N &gt; 1000 this becomes the dominant server-CPU cost.
+  At N = 10,000+ you almost certainly cannot meet a low-latency SLO using content filtering.</p>
+
+  <h3>Filter expression cost ranking (cheapest → most expensive)</h3>
+  <ol>
+    <li><code>/p = "X"</code> &mdash; literal equality on a top-level scalar</li>
+    <li><code>/p IN ("X","Y","Z")</code> &mdash; small set membership</li>
+    <li><code>/p &gt; 100</code> &mdash; numeric inequality</li>
+    <li><code>/a = X AND /b = Y</code> &mdash; AND of cheap predicates</li>
+    <li><code>/p LIKE "ABC%"</code> &mdash; prefix match</li>
+    <li><code>/p LIKE "%ABC%"</code> &mdash; substring</li>
+    <li><code>/nested[?(@/type = X)]</code> &mdash; nested predicate</li>
+    <li><code>/p LIKE "*"</code> regex/glob &mdash; most expensive</li>
+  </ol>
+
+  <h3>Strategies to avoid filter scaling problems</h3>
+  <ul>
+    <li><strong>Per-topic routing.</strong> Put the routing key in the topic name. AMPS
+        dispatches by topic hash (O(1)). Best for high-cardinality keys.</li>
+    <li><strong>Pre-aggregation.</strong> Publish to per-tenant topics so the broker doesn't
+        have to fan out by tenant filter.</li>
+    <li><strong>Views.</strong> Materialize a pre-filtered topic server-side; subscribers
+        consume the view without a filter expression.</li>
+    <li><strong>SOW key index for snapshots.</strong> If you can't avoid filters, at least
+        match the filter to the SOW key so the snapshot path uses the index.</li>
+  </ul>
+
+  <h2 id="replication">Replication &amp; HA</h2>
+
+  <h3>Replication types</h3>
+  <table>
+    <thead><tr><th>Topology</th><th>Use case</th><th>Failover characteristics</th></tr></thead>
+    <tbody>
+      <tr><td>Active-passive</td><td>HA: one writable instance, one warm standby that replicates from primary</td><td>Manual or scripted failover; data loss = unreplicated lag at failure</td></tr>
+      <tr><td>Active-active</td><td>Geo-distributed: each region writes locally, replicates to peers</td><td>Both writable; resolve conflicts at app level (e.g., timestamps)</td></tr>
+      <tr><td>Hub-and-spoke</td><td>Aggregator: many edge AMPS instances replicate up to a central one</td><td>Central is the read-scale point; edges are write fronts</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Configuration sketch</h3>
+  <pre><code>&lt;Replication&gt;
+  &lt;Destination&gt;
+    &lt;Name&gt;to-dr-site&lt;/Name&gt;
+    &lt;Transport&gt;
+      &lt;InetAddr&gt;dr-amps.internal:9009&lt;/InetAddr&gt;
+      &lt;Type&gt;tcp&lt;/Type&gt;
+      &lt;Protocol&gt;amps&lt;/Protocol&gt;
+    &lt;/Transport&gt;
+    &lt;SyncType&gt;sync&lt;/SyncType&gt;     &lt;!-- or 'async' for lower-latency primary --&gt;
+    &lt;Topic&gt;
+      &lt;Name&gt;orders.*&lt;/Name&gt;
+      &lt;MessageType&gt;nvfix&lt;/MessageType&gt;
+    &lt;/Topic&gt;
+  &lt;/Destination&gt;
+&lt;/Replication&gt;</code></pre>
+  <p><code>sync</code> replication blocks publish acks until the remote confirms; safer but
+  adds the round-trip latency to every publish. <code>async</code> is lower latency but
+  risks data loss on primary failure (= unreplicated tail).</p>
+
+  <h3>Failover detection</h3>
+  <p>Clients connecting via <code>HAClient</code> can hold a list of servers and reconnect
+  automatically. Detection lag is your <code>TcpKeepAlive</code> probe interval + retry
+  budget; tune for the SLA you need.</p>
+
+  <h2 id="observability">Observability &mdash; what to watch</h2>
+
+  <h3>Galvanometer</h3>
+  <p>The built-in admin UI on port 8085 covers:</p>
+  <ul>
+    <li><strong>Topics tab:</strong> live tail of any topic.</li>
+    <li><strong>SOW tab:</strong> SQL-style queries against SOW snapshots.</li>
+    <li><strong>Stats:</strong> per-topic message counts, throughput, queue depths.</li>
+    <li><strong>Clients:</strong> live connection list with per-conn rates.</li>
+  </ul>
+
+  <h3>Admin REST endpoints</h3>
+  <pre><code># Aggregate stats
+curl http://amps:8085/amps/instance/statistics
+
+# Live client list (good for ulimit / port-exhaustion debugging)
+curl http://amps:8085/amps/instance/clients
+
+# Per-SOW stats
+curl http://amps:8085/amps/instance/sow/positions\!nvfix/insert_count
+curl http://amps:8085/amps/instance/sow/positions\!nvfix/memory_bytes
+
+# Subscriptions registry
+curl http://amps:8085/amps/instance/subscriptions</code></pre>
+
+  <h3>Metrics worth scraping</h3>
+  <table>
+    <thead><tr><th>Metric</th><th>Why it matters</th></tr></thead>
+    <tbody>
+      <tr><td>client connection count</td><td>Capacity headroom; ulimit / port pool sanity</td></tr>
+      <tr><td>per-topic message rate</td><td>Hot topics show up as bottleneck candidates</td></tr>
+      <tr><td>outbound queue depth per client</td><td>Slow consumers; backpressure on the way</td></tr>
+      <tr><td>SOW insert / update / query rate</td><td>SOW IO budget consumed</td></tr>
+      <tr><td>TxLog write rate &amp; latency</td><td>Disk health for the journal path</td></tr>
+      <tr><td>filter evaluation count (if available)</td><td>Detect filter explosion early</td></tr>
+      <tr><td>publish errors / disconnects</td><td>Backpressure symptom &amp; capacity ceiling</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Application-level latency tracking</h3>
+  <p>Stamp <code>publish_ns</code> in the message body; have a sampled subscriber compute
+  <code>recv_ns &minus; pub_ns</code> and publish histograms. End-to-end latency is the only
+  metric that reflects what users feel; server-internal metrics miss the queue depth at the
+  socket layer.</p>
+
+  <h2 id="topology">Topology patterns</h2>
+
+  <h3>1. Single instance (development / small ops)</h3>
+  <p>One AMPS server, all topics, all clients. Fine up to ~100k msg/s and ~10k connections.
+  No HA.</p>
+
+  <h3>2. Active-passive HA pair</h3>
+  <p>Primary writes; passive replicates and stays warm. Clients connect via HAClient with
+  both endpoints. Manual or scripted failover. ~99.95% availability with good monitoring.</p>
+
+  <h3>3. Read-scale fan-out</h3>
+  <div class="ascii">
+                                ┌────────────┐
+                  ┌──replicate──│ Read AMPS  │◀── readers (1-10k)
+                  │             └────────────┘
+   publishers ───▶│ Primary AMPS
+                  │             ┌────────────┐
+                  └──replicate──│ Read AMPS  │◀── readers (1-10k)
+                                └────────────┘</div>
+  <p>Primary handles writes; N read replicas serve subscribers. Each read replica is
+  independent and can serve up to its own subscriber capacity. Use when reader count
+  exceeds what one box can fan out to.</p>
+
+  <h3>4. Geographic active-active</h3>
+  <p>One AMPS per region; bidirectional replication. Publishers and subscribers connect
+  locally; data flows between regions async. Conflict resolution at the app layer
+  (typically: last-write-wins via timestamps or per-region key prefixes).</p>
+
+  <h3>5. Hub-and-spoke aggregator</h3>
+  <p>Many edge AMPS instances feed a central aggregator. Edges are write fronts (often
+  per-system or per-tenant); central is the read-scale point. Useful for
+  multi-source telemetry.</p>
+
+  <h2 id="reference-design">Reference design &mdash; 100k subscribers, 50k publishers, 5M msg/s, sub-second</h2>
+  <p>
+    A complete worked design for one of the most demanding shapes AMPS users actually deploy.
+    This section assumes <strong>50,000 publishers</strong> producing <strong>5,000,000 messages/second</strong>
+    aggregate, fanning out to <strong>100,000 subscribers</strong> &mdash; of which
+    <strong>25,000 are unique-filter SOW subscriptions</strong> (each subscriber has a distinct content
+    filter against a SOW topic). Targets: <strong>p99 end-to-end latency &lt; 500&nbsp;ms</strong>
+    and a soft p50 target of <strong>&lt; 1&nbsp;ms</strong>. 1&nbsp;KB messages, NVFIX wire format.
+  </p>
+  <p>The headline insight: at this scale you do <strong>not</strong> run one AMPS server. You run
+  a sharded ingest tier with optional aggregation, sized per real per-instance ceilings &mdash; and the
+  unique-filter SOW subscriptions are the design's most expensive constraint, driving shard count
+  up from 10 to 20.</p>
+
+  <div class="callout bad">
+    <strong>The filter cost is the dominant new term.</strong> 25,000 unique filters × 5M msg/s = 125 BILLION filter evaluations per second aggregate.
+    Even with AMPS' optimized content-filter compilation (~10&ndash;20&nbsp;ns per eval), that's
+    1,250&ndash;2,500 cores of pure filter work if all on one box. The whole design pivots around
+    distributing those filters across shards and using SOW key indexes to avoid evaluating them
+    on the snapshot path. See <a href="#filter-strategy-scale">Filter strategy at scale</a> below.
+  </div>
+
+  <h3>Workload math &mdash; what the numbers actually mean</h3>
+  <table>
+    <thead><tr><th>Quantity</th><th>Per-publisher</th><th>Per-subscriber</th><th>Aggregate</th></tr></thead>
+    <tbody>
+      <tr><td>Message rate</td><td class="num">100 msg/s</td><td class="num">~250 msg/s (fan-out=5)</td><td class="num">5,000,000 msg/s in / 25,000,000 deliveries/s out</td></tr>
+      <tr><td>Bandwidth @ 1 KB</td><td class="num">100 KB/s</td><td class="num">~250 KB/s</td><td class="num">5 GB/s in / 25 GB/s out</td></tr>
+      <tr><td>Connections</td><td class="num">1</td><td class="num">1&ndash;3 (HAClient endpoints)</td><td class="num">150,000+ concurrent TCP</td></tr>
+      <tr><td>SOW filtered subscriptions</td><td class="num">&mdash;</td><td class="num">1 unique filter</td><td class="num">25,000 unique filters · 125 B evals/s</td></tr>
+      <tr><td>SOW write rate</td><td class="num">100 inserts/updates per pub</td><td class="num">&mdash;</td><td class="num">5,000,000 SOW writes/s aggregate</td></tr>
+    </tbody>
+  </table>
+  <p>
+    <strong>Fan-out assumption.</strong> Per-topic routing with each message hitting on average
+    5 matching subscribers (typical when 100k subscribers map across ~10,000 routing keys with
+    ~10 subscribers interested in each key). With broadcast fan-out the egress rate goes up
+    linearly; size NICs and replicas accordingly.
+  </p>
+  <p>
+    <strong>Subscriber composition.</strong> 75,000 subscribers use per-topic routing (cheap, O(1)
+    dispatch). The remaining 25,000 use distinct content filters on SOW topics &mdash; cheap per
+    subscription but together they cost a lot of server-side filter scan work on every published
+    message. These two populations are not exclusive: an individual subscriber can do both, and
+    the 25,000 SOW-filtered subs are likely a subset of the 100,000.
+  </p>
+
+  <h3>Reference architecture</h3>
+
+  <div class="diagram">
+    <svg viewBox="0 0 920 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5M msg/s reference architecture">
+      <defs>
+        <marker id="ref-arr-main" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/>
+        </marker>
+        <marker id="ref-arr-rep" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#d29922"/>
+        </marker>
+        <marker id="ref-arr-ctrl" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8b95a3"/>
+        </marker>
+      </defs>
+
+      <!-- ====== PUBLISHERS TIER ====== -->
+      <rect x="20" y="20" width="880" height="100" rx="10"
+            fill="#1d242d" stroke="#2a323d" stroke-width="1.5"/>
+      <text x="40" y="46" fill="#d7dde5" font-family="-apple-system,sans-serif" font-size="14" font-weight="700">50,000 Publishers</text>
+      <text x="40" y="64" fill="#8b95a3" font-size="11">distributed across edge hosts · 100 msg/s each · HAClient with PublishStore</text>
+
+      <!-- Publisher dots -->
+      <g fill="#6cb6ff" opacity="0.6">
+        <circle cx="60"  cy="92" r="5"/><circle cx="90" cy="92" r="5"/><circle cx="120" cy="92" r="5"/>
+        <circle cx="150" cy="92" r="5"/><circle cx="180" cy="92" r="5"/><circle cx="210" cy="92" r="5"/>
+        <circle cx="240" cy="92" r="5"/><circle cx="270" cy="92" r="5"/><circle cx="300" cy="92" r="5"/>
+        <circle cx="330" cy="92" r="5"/><circle cx="360" cy="92" r="5"/><circle cx="390" cy="92" r="5"/>
+        <circle cx="420" cy="92" r="5"/><circle cx="450" cy="92" r="5"/><circle cx="480" cy="92" r="5"/>
+        <circle cx="510" cy="92" r="5"/><circle cx="540" cy="92" r="5"/><circle cx="570" cy="92" r="5"/>
+        <circle cx="600" cy="92" r="5"/><circle cx="630" cy="92" r="5"/><circle cx="660" cy="92" r="5"/>
+        <circle cx="690" cy="92" r="5"/><circle cx="720" cy="92" r="5"/><circle cx="750" cy="92" r="5"/>
+        <circle cx="780" cy="92" r="5"/><circle cx="810" cy="92" r="5"/><circle cx="840" cy="92" r="5"/>
+        <circle cx="870" cy="92" r="5"/>
+      </g>
+      <text x="780" y="108" fill="#8b95a3" font-size="9" font-style="italic">… × 50,000</text>
+
+      <!-- Routing arrow from publishers to L1 -->
+      <text x="460" y="148" text-anchor="middle" fill="#6cb6ff" font-size="11" font-weight="600">shard = hash(routing_key) mod 10</text>
+
+      <line x1="120" y1="160" x2="120" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="220" y1="160" x2="220" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="320" y1="160" x2="320" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="420" y1="160" x2="420" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="520" y1="160" x2="520" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="620" y1="160" x2="620" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="720" y1="160" x2="720" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="820" y1="160" x2="820" y2="190" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+
+      <!-- ====== L1 INGEST TIER ====== -->
+      <rect x="20" y="195" width="880" height="100" rx="10"
+            fill="#161b22" stroke="#6cb6ff" stroke-width="2"/>
+      <text x="40" y="222" fill="#6cb6ff" font-family="-apple-system,sans-serif" font-size="14" font-weight="700">L1 — Ingest tier · 10 AMPS shards</text>
+      <text x="40" y="240" fill="#8b95a3" font-size="11">each shard: 5,000 pubs · 10,000 subs · ~500k msg/s in / ~2.5M deliveries/s out</text>
+
+      <!-- L1 shard boxes -->
+      <g font-family="-apple-system,sans-serif" font-size="11.5" font-weight="700">
+        <rect x="56"  y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="90"  y="274" text-anchor="middle" fill="#d7dde5">S0</text>
+        <rect x="142" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="176" y="274" text-anchor="middle" fill="#d7dde5">S1</text>
+        <rect x="228" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="262" y="274" text-anchor="middle" fill="#d7dde5">S2</text>
+        <rect x="314" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="348" y="274" text-anchor="middle" fill="#d7dde5">S3</text>
+        <rect x="400" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="434" y="274" text-anchor="middle" fill="#d7dde5">S4</text>
+        <rect x="486" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="520" y="274" text-anchor="middle" fill="#d7dde5">S5</text>
+        <rect x="572" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="606" y="274" text-anchor="middle" fill="#d7dde5">S6</text>
+        <rect x="658" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="692" y="274" text-anchor="middle" fill="#d7dde5">S7</text>
+        <rect x="744" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="778" y="274" text-anchor="middle" fill="#d7dde5">S8</text>
+        <rect x="830" y="252" width="68" height="34" rx="4" fill="#1d242d" stroke="#2a323d"/>
+        <text x="864" y="274" text-anchor="middle" fill="#d7dde5">S9</text>
+      </g>
+
+      <!-- ====== L2 AGGREGATION (optional) ====== -->
+      <text x="460" y="318" text-anchor="middle" fill="#d29922" font-size="11" font-weight="600">replicate to L2 for cross-shard views (async)</text>
+      <line x1="220" y1="295" x2="320" y2="345" stroke="#d29922" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ref-arr-rep)"/>
+      <line x1="460" y1="295" x2="460" y2="345" stroke="#d29922" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ref-arr-rep)"/>
+      <line x1="700" y1="295" x2="600" y2="345" stroke="#d29922" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ref-arr-rep)"/>
+
+      <rect x="280" y="350" width="360" height="80" rx="10"
+            fill="#161b22" stroke="#d29922" stroke-width="1.6" stroke-dasharray="6 3"/>
+      <text x="460" y="376" text-anchor="middle" fill="#d29922" font-family="-apple-system,sans-serif" font-size="13" font-weight="700">L2 — Aggregation tier · 2-4 AMPS instances</text>
+      <text x="460" y="394" text-anchor="middle" fill="#8b95a3" font-size="10.5">replicated views · cross-shard subscriptions · conflation for slow consumers</text>
+      <text x="460" y="412" text-anchor="middle" fill="#8b95a3" font-size="10.5">optional &mdash; only needed if subscribers need data across shards</text>
+
+      <!-- L2 to subscribers (small fraction) -->
+      <line x1="380" y1="430" x2="380" y2="465" stroke="#d29922" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ref-arr-rep)"/>
+      <line x1="540" y1="430" x2="540" y2="465" stroke="#d29922" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ref-arr-rep)"/>
+
+      <!-- L1 to subscribers (sharded direct) -->
+      <line x1="90"  y1="288" x2="90"  y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="176" y1="288" x2="176" y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="262" y1="288" x2="262" y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="692" y1="288" x2="692" y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="778" y1="288" x2="778" y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+      <line x1="864" y1="288" x2="864" y2="465" stroke="#6cb6ff" stroke-width="2" marker-end="url(#ref-arr-main)"/>
+
+      <text x="220" y="450" fill="#6cb6ff" font-size="10.5" font-weight="600">direct shard-aligned delivery</text>
+
+      <!-- ====== SUBSCRIBERS TIER ====== -->
+      <rect x="20" y="470" width="880" height="100" rx="10"
+            fill="#1d242d" stroke="#2a323d" stroke-width="1.5"/>
+      <text x="40" y="496" fill="#d7dde5" font-family="-apple-system,sans-serif" font-size="14" font-weight="700">100,000 Subscribers</text>
+      <text x="40" y="514" fill="#8b95a3" font-size="11">most: connect to 1-3 L1 shards based on routing key interest · few: connect to L2 for cross-shard</text>
+
+      <g fill="#6cb6ff" opacity="0.6">
+        <circle cx="60"  cy="543" r="4"/><circle cx="80"  cy="543" r="4"/><circle cx="100" cy="543" r="4"/>
+        <circle cx="120" cy="543" r="4"/><circle cx="140" cy="543" r="4"/><circle cx="160" cy="543" r="4"/>
+        <circle cx="180" cy="543" r="4"/><circle cx="200" cy="543" r="4"/><circle cx="220" cy="543" r="4"/>
+        <circle cx="240" cy="543" r="4"/><circle cx="260" cy="543" r="4"/><circle cx="280" cy="543" r="4"/>
+        <circle cx="300" cy="543" r="4"/><circle cx="320" cy="543" r="4"/><circle cx="340" cy="543" r="4"/>
+        <circle cx="360" cy="543" r="4"/><circle cx="380" cy="543" r="4"/><circle cx="400" cy="543" r="4"/>
+        <circle cx="420" cy="543" r="4"/><circle cx="440" cy="543" r="4"/><circle cx="460" cy="543" r="4"/>
+        <circle cx="480" cy="543" r="4"/><circle cx="500" cy="543" r="4"/><circle cx="520" cy="543" r="4"/>
+        <circle cx="540" cy="543" r="4"/><circle cx="560" cy="543" r="4"/><circle cx="580" cy="543" r="4"/>
+        <circle cx="600" cy="543" r="4"/><circle cx="620" cy="543" r="4"/><circle cx="640" cy="543" r="4"/>
+        <circle cx="660" cy="543" r="4"/><circle cx="680" cy="543" r="4"/><circle cx="700" cy="543" r="4"/>
+        <circle cx="720" cy="543" r="4"/><circle cx="740" cy="543" r="4"/><circle cx="760" cy="543" r="4"/>
+        <circle cx="780" cy="543" r="4"/><circle cx="800" cy="543" r="4"/><circle cx="820" cy="543" r="4"/>
+        <circle cx="840" cy="543" r="4"/><circle cx="860" cy="543" r="4"/>
+      </g>
+      <text x="780" y="562" fill="#8b95a3" font-size="9" font-style="italic">… × 100,000</text>
+    </svg>
+    <div class="diagram-caption">
+      Reference architecture: publishers hash by routing key into <strong>20</strong> ingest shards
+      (L1; diagram shows 10 boxes for legibility). Each L1 fans out directly to subscribers of its
+      shard. Optional L2 tier replicates from L1 for cross-shard views &mdash; and is also where
+      "cross-shard" content filters land (filters whose interest set spans more than one shard).
+    </div>
+  </div>
+
+  <h3 id="filter-strategy-scale">Filter strategy at scale &mdash; 25,000 unique SOW filters</h3>
+  <p>The 25k unique-filter SOW subscribers are the single hardest constraint in this design.
+  The math is brutal: AMPS evaluates every active filter against every published message.
+  Naively:</p>
+  <pre><code>25,000 filters  ×  5,000,000 msg/s  =  125,000,000,000 filter evaluations / second
+  filter eval cost: ~10-20 ns (AMPS optimized expression cache)
+  ⇒  1,250-2,500 cores of pure filter work — IMPOSSIBLE on one box</code></pre>
+  <p>Three mitigations, used together:</p>
+
+  <h4>1. Distribute filters across L1 shards (the primary lever)</h4>
+  <p>With <strong>20 L1 shards</strong> instead of 10:</p>
+  <ul>
+    <li>1,250 filters land on each L1 (25k / 20)</li>
+    <li>250k msg/s ingest per L1 (5M / 20)</li>
+    <li>1,250 × 250,000 = 312&nbsp;M filter evals/s per L1 → ~5&ndash;7 cores per shard for filters alone</li>
+    <li>Tractable on a 64-core L1 host; leaves headroom for parse, route, fan-out, SOW writes</li>
+  </ul>
+  <p>The trick is making the sharding consistent: subscribers whose filter routing key hashes to
+  shard <em>K</em> attach to L1 shard <em>K</em>. Publishers route their messages to the same
+  shard. The 1,250 filters on L1[K] only see messages published to L1[K], not all 5M/s.</p>
+
+  <h4>2. Use SOW key alignment for the snapshot path</h4>
+  <p>Each new SOW-filtered subscription does a snapshot delivery before live updates start.
+  If the filter is <code>/p = X</code> and the SOW is keyed on <code>/p</code>, the snapshot is
+  an O(1) key lookup instead of a full SOW scan:</p>
+  <pre><code>&lt;SOW&gt;
+  &lt;Topic&gt;
+    &lt;Name&gt;positions&lt;/Name&gt;
+    &lt;Key&gt;/account_id&lt;/Key&gt;    &lt;!-- matches subscriber filter field --&gt;
+    &lt;MessageType&gt;nvfix&lt;/MessageType&gt;
+    &lt;FileName&gt;/var/lib/amps/sow/%n.sow&lt;/FileName&gt;
+  &lt;/Topic&gt;
+&lt;/SOW&gt;</code></pre>
+  <pre><code># Subscriber filter aligns to the SOW key → snapshot uses index
+client.sow_and_subscribe(on_msg, "positions", filter="/account_id = 'ACME-001'")</code></pre>
+  <p>This collapses the cost of a new subscriber connecting from O(SOW_size) to O(1) for the
+  snapshot. Live filter scan still happens but in steady state that's the dominant cost &mdash;
+  and it's already addressed by mitigation #1.</p>
+
+  <h4>3. Per-shard SOW partitioning by filter field</h4>
+  <p>If the 25k filters are not all on the same field (e.g., some on <code>/account_id</code>,
+  some on <code>/symbol</code>, some on <code>/region</code>), declare multiple SOW topics
+  &mdash; one per filter dimension &mdash; each keyed on its respective field:</p>
+  <pre><code>&lt;SOW&gt;
+  &lt;Topic&gt;&lt;Name&gt;orders_by_account&lt;/Name&gt;&lt;Key&gt;/account_id&lt;/Key&gt;&lt;/Topic&gt;
+  &lt;Topic&gt;&lt;Name&gt;orders_by_symbol&lt;/Name&gt; &lt;Key&gt;/symbol&lt;/Key&gt;    &lt;/Topic&gt;
+  &lt;Topic&gt;&lt;Name&gt;orders_by_region&lt;/Name&gt; &lt;Key&gt;/region&lt;/Key&gt;    &lt;/Topic&gt;
+&lt;/SOW&gt;</code></pre>
+  <p>Publishers send to all relevant SOWs (or just one, if a publish action <code>amps-action-do-publish-message</code>
+  fans the published message to the others). Subscribers attach to whichever SOW matches their
+  filter field. This narrows each filter scan to a SOW that <em>actually</em> needs scanning.</p>
+
+  <h4>4. Materialized views for common filter prefixes</h4>
+  <p>If many filters share a common prefix predicate (e.g., 5,000 of the 25,000 filters all
+  start with <code>/region = 'us'</code>), pre-compute a view that filters by region once:</p>
+  <pre><code>&lt;View&gt;
+  &lt;Name&gt;positions_us&lt;/Name&gt;
+  &lt;UnderlyingTopic&gt;positions&lt;/UnderlyingTopic&gt;
+  &lt;MessageType&gt;nvfix&lt;/MessageType&gt;
+  &lt;Filter&gt;/region = 'us'&lt;/Filter&gt;
+&lt;/View&gt;</code></pre>
+  <p>Subscribers consume <code>positions_us</code> with their remaining filter predicate. The
+  region check is evaluated <em>once</em> per published message on the underlying topic, not
+  5,000 times in the filter pipeline.</p>
+
+  <h4>Recommended hybrid for this design</h4>
+  <ol>
+    <li><strong>20 L1 shards.</strong> 1,250 SOW filters per shard. Hash subscribers and publishers
+        by routing-key consistently so each filter only sees its shard's traffic.</li>
+    <li><strong>3 SOW topics per L1</strong>, keyed on the three most common filter fields for
+        this domain (e.g., <code>/account_id</code>, <code>/symbol</code>, <code>/customer_id</code>).</li>
+    <li><strong>Filters land on the SOW whose key matches.</strong> Snapshot is O(1); live filter scan
+        runs only against subscribers attached to that SOW.</li>
+    <li><strong>3-5 views per L1</strong> for high-traffic filter prefixes. Each view consumes 1 of
+        the SOW topics; subscribers consume the view.</li>
+    <li><strong>Cross-shard filters go to L2.</strong> A subscription whose filter set spans
+        multiple L1 shards consumes the L2 aggregator's replicated topics. L2 must be sized to
+        handle the L2-only filter load: typically 10&ndash;15% of total subscriber count, so
+        ~2,500 filters at full traffic on L2.</li>
+  </ol>
+
+  <h3>Sharding scheme &mdash; key to making this tractable</h3>
+  <p>The trick is that <em>nothing</em> at full scale lives on a single AMPS instance.
+  Every layer is sharded by routing key &mdash; and the filter set is sharded along with
+  the traffic so per-shard filter cost stays manageable.</p>
+  <ol>
+    <li><strong>Pick a routing key.</strong> Something every message has and every subscriber's
+        interest set can be expressed in terms of: symbol, account, customer-id, region.
+        High-cardinality (10s of thousands of values). Filter fields and routing key
+        should ideally be the same; if not, ensure subscribers' interest can be partitioned
+        cleanly by the routing key.</li>
+    <li><strong>Hash to a shard number.</strong> <code>shard = hash(routing_key) mod 20</code>.
+        Keep N_shards a power of 2 or a round 10s number so re-sharding later is mechanical.</li>
+    <li><strong>Encode the shard in the topic name.</strong> e.g. <code>orders_S03_AAPL</code>.
+        Publishers compute the topic name; subscribers compute the set of shards they need.</li>
+    <li><strong>Publishers connect to one L1 shard per message they want to send.</strong>
+        Practically: HAClient with a shard-aware connection map. ~2,500 publishers per L1.</li>
+    <li><strong>Subscribers connect to as many shards as they have interest in.</strong>
+        Most interest sets are localised (one trader cares about ~50 symbols → ~5 shards).
+        Use HAClient pool per shard.</li>
+    <li><strong>SOW-filtered subscribers attach to the SOW topic on their target shard.</strong>
+        Their filter expression evaluates only against that shard's local traffic.
+        ~1,250 filters per L1 instance.</li>
+    <li><strong>Cross-shard subscribers attach to L2.</strong> Their filter spans multiple shards;
+        L2 holds replicated SOW from all L1 instances. Keep this population small (&lt;15% of subs).</li>
+  </ol>
+
+  <h3>Per-server hardware spec</h3>
+
+  <h4>L1 ingest shard (×20)</h4>
+  <table>
+    <thead><tr><th>Component</th><th>Spec</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>CPU</td><td>2× AMD EPYC 9554 (64-core, 3.1 GHz base) or 2× Intel Xeon Platinum 8470</td><td>Per-shard load: 250k msg/s ingest + 1.25M deliveries/s out + 312&nbsp;M filter evals/s (1,250 filters × 250k msg/s). Filter scan needs 5&ndash;7 dedicated cores; SOW writes another 4; parse/route/fan-out 6&ndash;8. 64-core gives headroom for bursts and failover load.</td></tr>
+      <tr><td>Memory</td><td>384 GB DDR5-4800, fully populated channels</td><td>5k subs × 2 MB + SOW working set (now larger because of 25k SOW filters spread across multiple SOW topics) + outbound queues + page cache.</td></tr>
+      <tr><td>NIC</td><td>2× 25 GbE (client + replication) or 1× 100 GbE w/ VLAN split</td><td>Egress at fan-out=5: ~10 Gbps per shard (lower than before because we now have 20 shards instead of 10). Headroom for bursts and failover.</td></tr>
+      <tr><td>Storage</td><td>4× NVMe: 1× TxLog, 2× SOW (RAID-1 or striped), 1× system. Enterprise PLP.</td><td>Multiple SOW topics per shard increases random write IO; RAID-1 on SOW gives durability without sacrificing read latency.</td></tr>
+      <tr><td>Total cost</td><td>~$30&ndash;45k per server</td><td>Higher than original 10-shard design but offset by needing only ~$50k more capex total (20×$40k = $800k vs 10×$25k×scaled-up = $700k+).</td></tr>
+    </tbody>
+  </table>
+
+  <h4>L2 aggregation (×4, larger than before)</h4>
+  <table>
+    <thead><tr><th>Component</th><th>Spec</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>CPU</td><td>2× EPYC 9554 (64-core)</td><td>Cross-shard SOW filters (~2,500 of them) plus replication ingestion from all 20 L1 shards. CPU-bound on filter eval.</td></tr>
+      <tr><td>Memory</td><td>768 GB</td><td>Consolidated SOW from all shards lives here; cross-shard working set is larger.</td></tr>
+      <tr><td>NIC</td><td>2× 100 GbE (replication ingress + client egress)</td><td>Receives 5 GB/s replication from 20 L1 shards; serves cross-shard subscribers.</td></tr>
+      <tr><td>Storage</td><td>4× NVMe RAID-10 for SOW (the consolidated state lives here)</td><td>Higher SOW IO under aggregation.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Edge hosts (publishers &amp; subscribers)</h4>
+  <ul>
+    <li><strong>Publishers:</strong> ~50 publishers per host = 1000 host machines, or denser if hosts are beefier.
+        Modest spec: 16 cores, 64 GB RAM, 10 GbE. Co-located with business logic.</li>
+    <li><strong>Subscribers:</strong> ~100 subscribers per host (each subscriber is a separate process for fault isolation)
+        = 1000 host machines. Same spec as publisher hosts.</li>
+  </ul>
+
+  <h3>Network topology</h3>
+  <pre><code>             ┌──────────────────────────────────────────┐
+             │  CLIENT NETWORK (25 GbE, low-latency LAN)│
+             │   publishers ↔ L1 shards ↔ subscribers   │
+             └──┬───────────────────────────────────┬───┘
+                │                                   │
+       ┌────────┴───────┐                  ┌────────┴────────┐
+       │  L1 shards     │═════REP NET═════│  L2 aggregation │
+       │   (10 hosts)   │    (100 GbE)    │   (2-4 hosts)   │
+       └────────────────┘                  └─────────────────┘
+                │                                   │
+                └──────────┐         ┌──────────────┘
+                           │         │
+                ┌──────────┴─────────┴──────────┐
+                │  MGMT / ADMIN NETWORK (1 GbE)│
+                │  Galvanometer, monitoring,    │
+                │  config push, audit log      │
+                └──────────────────────────────┘</code></pre>
+  <ul>
+    <li><strong>Three physical networks:</strong> client traffic, replication, management.
+        Replication can saturate a 100 GbE link during catch-up &mdash; never share it with
+        the trading path.</li>
+    <li><strong>Jumbo frames (MTU 9000)</strong> on the client &amp; replication networks. Same
+        MTU end-to-end.</li>
+    <li><strong>Same rack or same row</strong> for L1 ↔ L2 to keep replication RTT below
+        100&nbsp;µs. Subscribers can be further.</li>
+    <li><strong>ECMP load-balanced uplinks</strong> for the client network. With 5 GB/s
+        ingress / 25 GB/s egress aggregate, single switches will saturate.</li>
+    <li><strong>Optional: kernel bypass (Onload) on L1 hosts</strong>. Drop-in <code>LD_PRELOAD</code>;
+        ~5&nbsp;µs latency improvement per hop and reduces CPU spent in the TCP stack.</li>
+  </ul>
+
+  <h3>OS tuning &mdash; the settings that matter at this scale</h3>
+  <p>Every L1 host needs the full Linux tuning recipe earlier in this guide, plus:</p>
+  <pre><code># Critical at 10k+ connections per host
+fs.file-max                      = 4194304
+net.core.somaxconn               = 65535
+net.ipv4.tcp_max_syn_backlog     = 65535
+net.core.netdev_max_backlog      = 250000      # higher than default for 25/100 GbE
+net.ipv4.tcp_max_tw_buckets      = 2000000
+net.core.rmem_max                = 67108864    # 64 MB
+net.core.wmem_max                = 67108864
+net.ipv4.tcp_rmem                = 4096 1048576 67108864
+net.ipv4.tcp_wmem                = 4096 1048576 67108864
+
+# CPU isolation: dedicate cores 8-63 to AMPS, leave 0-7 for OS / IRQs
+# /etc/default/grub (then update-grub + reboot):
+GRUB_CMDLINE_LINUX="... isolcpus=8-63 nohz_full=8-63 rcu_nocbs=8-63 transparent_hugepage=never"
+
+# Pin AMPS to those cores + NUMA node
+sudo numactl --cpunodebind=0 --membind=0 taskset -c 8-63 /opt/amps/bin/ampServer config.xml</code></pre>
+
+  <p>And in the AMPS Transport config:</p>
+  <pre><code>&lt;Transport&gt;
+  &lt;ReceiveBufferSize&gt;67108864&lt;/ReceiveBufferSize&gt;   &lt;!-- 64 MB --&gt;
+  &lt;SendBufferSize&gt;67108864&lt;/SendBufferSize&gt;
+  &lt;TcpNoDelay&gt;true&lt;/TcpNoDelay&gt;
+  &lt;TcpKeepAlive&gt;true&lt;/TcpKeepAlive&gt;
+  &lt;ReuseAddr&gt;true&lt;/ReuseAddr&gt;
+&lt;/Transport&gt;</code></pre>
+
+  <h3>Memory budget per L1 host</h3>
+  <table>
+    <thead><tr><th>Allocation</th><th class="num">Size</th><th>Calculation</th></tr></thead>
+    <tbody>
+      <tr><td>AMPS base RSS</td><td class="num">~2 GB</td><td>fixed</td></tr>
+      <tr><td>Per-connection state</td><td class="num">~15 GB</td><td>7,500 conns × 2 MB (2,500 pubs + 5,000 subs per shard)</td></tr>
+      <tr><td>Outbound queue headroom</td><td class="num">~25 GB</td><td>5,000 subs × 5 MB depth</td></tr>
+      <tr><td>Transport socket buffers</td><td class="num">~1 GB</td><td>7,500 conns × ~128 KB</td></tr>
+      <tr><td>SOW working set</td><td class="num">~120 GB</td><td>3 SOW topics per shard × active rows × record size; the 25k-filter design needs SOW resident or the filter-snapshot path collapses to disk reads</td></tr>
+      <tr><td>Filter compilation cache</td><td class="num">~5 GB</td><td>1,250 compiled filter expressions + intermediate predicate index</td></tr>
+      <tr><td>Page cache for journal</td><td class="num">~30 GB</td><td>recent TxLog file pages; higher because journals every SOW write</td></tr>
+      <tr><td>OS reserve / safety</td><td class="num">~50 GB</td><td>~15% headroom</td></tr>
+      <tr><td><strong>Total</strong></td><td class="num"><strong>~248 GB</strong></td><td>384 GB host has ~35% headroom for SOW growth</td></tr>
+    </tbody>
+  </table>
+  <p>
+    <strong>SOW working set dominates the budget</strong> at this scale. The 25k-filter
+    workload forces SOW to be RAM-resident (otherwise every filtered snapshot hits page cache misses → disk).
+    Size memory so the working set + page cache fit comfortably; spilling SOW to disk during
+    burst will spike latency by orders of magnitude.
+  </p>
+
+  <h3>Latency budget &mdash; how we hit sub-second with 25k filters in the picture</h3>
+  <p>Hop-by-hop for a typical message at p50 load, including the filter-scan cost:</p>
+  <table>
+    <thead><tr><th>Hop</th><th class="num">Latency</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Publisher: build msg + <code>publish()</code></td><td class="num">~30 µs</td><td>NVFIX format, pre-built templates</td></tr>
+      <tr><td>TCP send + LAN hop to L1</td><td class="num">~50 µs</td><td>25 GbE, jumbo frames</td></tr>
+      <tr><td>L1 parse + topic-hash dispatch</td><td class="num">~30 µs</td><td>O(1) routing for non-filter subs</td></tr>
+      <tr><td><strong>L1 content-filter scan</strong></td><td class="num"><strong>~25 µs</strong></td><td><strong>1,250 filters × ~20 ns = ~25 µs.</strong> Eval-cache hits make many of these near-free. This is the new dominant per-message cost.</td></tr>
+      <tr><td>L1 SOW write</td><td class="num">~20 µs</td><td>mmap'd page write, multiple SOW topics</td></tr>
+      <tr><td>L1 outbound queue + TCP send</td><td class="num">~40 µs</td><td>per-sub serialize + flush</td></tr>
+      <tr><td>LAN hop to subscriber</td><td class="num">~50 µs</td><td>same network as publisher</td></tr>
+      <tr><td>Subscriber TCP recv + callback dispatch</td><td class="num">~30 µs</td><td>C++ client, no GIL</td></tr>
+      <tr><td><strong>p50 end-to-end</strong></td><td class="num"><strong>~275 µs</strong></td><td>well under 1 ms; filter adds ~25 µs over the original budget</td></tr>
+      <tr><td><strong>p99 (queue depth + filter cache misses)</strong></td><td class="num"><strong>~20-80 ms</strong></td><td>under SLO; new SOW-filtered subscribers can briefly spike when their snapshot starts (key-aligned snapshots minimize this)</td></tr>
+      <tr><td><strong>p99.9 (publish bursts + SOW page faults)</strong></td><td class="num"><strong>~150-500 ms</strong></td><td>still sub-second IF the SOW working set stays in RAM</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <strong>The p99.9 budget collapses if SOW falls out of RAM.</strong> A 384 GB L1 host with a
+    SOW working set near memory limit will see periodic page faults that spike latency to
+    seconds. Monitor <code>memory_bytes</code> per SOW via the admin REST API; alert when working set
+    exceeds 80% of allocated memory; resize horizontally (more shards) before it gets there.
+  </div>
+
+  <div class="callout good">
+    <strong>Hitting the targets requires C++ or Java clients on both ends.</strong> Python
+    can't keep up with 250 KB/s × 100k = 25 GB/s aggregate egress per shard's subscribers.
+    Plan on Python only for non-perf-critical clients (admin dashboards, ad-hoc tooling).
+  </div>
+
+  <h3>Capacity planning &mdash; per-instance ceilings (revised for 25k-filter workload)</h3>
+  <table>
+    <thead><tr><th>Resource</th><th class="num">Per L1 ceiling</th><th class="num">Our design uses</th><th>Headroom</th></tr></thead>
+    <tbody>
+      <tr><td>Ingress msg rate</td><td class="num">~750 k msg/s</td><td class="num">250 k msg/s</td><td>3× burst headroom (filter scan eats CPU)</td></tr>
+      <tr><td>Outbound deliveries</td><td class="num">~4 M deliv/s</td><td class="num">1.25 M deliv/s</td><td>3× burst headroom</td></tr>
+      <tr><td>Active SOW filters</td><td class="num">~3 k</td><td class="num">1.25 k</td><td>2.5× headroom for failover (SOW filters are the dominant CPU cost)</td></tr>
+      <tr><td>Filter eval rate</td><td class="num">~1.5 B evals/s</td><td class="num">312 M evals/s</td><td>5× burst headroom on the dominant cost</td></tr>
+      <tr><td>Concurrent connections</td><td class="num">~30 k</td><td class="num">7.5 k</td><td>4× headroom (most subs hit fewer shards now)</td></tr>
+      <tr><td>NIC bandwidth (egress)</td><td class="num">25 Gbps</td><td class="num">~10 Gbps</td><td>2.5× headroom</td></tr>
+      <tr><td>SOW row count</td><td class="num">100 M+ across topics</td><td class="num">depends on key cardinality</td><td>—</td></tr>
+      <tr><td>SOW working-set memory</td><td class="num">~280 GB</td><td class="num">~120 GB</td><td>2.3× headroom; alert at 80%</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Headroom matters most for failover.</strong> If one L1 shard dies, its publishers,
+  subscribers, AND its 1,250 SOW filters fail over to siblings. The remaining 19 shards absorb
+  ~5% extra load each. Sizing per shard at ~30% of ceiling means you can lose one of 20 and
+  still operate well within budget &mdash; even at the new filter-scan-dominated cost.</p>
+
+  <h4>Why per-shard utilization dropped from 50% to ~30%</h4>
+  <p>In the original design (no SOW filters) per-shard ceiling was the publish rate or NIC
+  bandwidth. With 25k SOW filters in play, the ceiling is filter-scan CPU. We chose to:</p>
+  <ul>
+    <li>Double the shard count (10 → 20) instead of doubling per-shard CPU.</li>
+    <li>Keep utilization low so a filter-cache miss storm during a deployment doesn't blow the
+        latency SLO.</li>
+    <li>Reserve enough capacity that adding 5,000&ndash;10,000 more SOW filters in the future
+        doesn't require re-sharding.</li>
+  </ul>
+
+  <h3>Failure scenarios</h3>
+  <table>
+    <thead><tr><th>Scenario</th><th>Detection</th><th>Recovery</th><th>Data risk</th></tr></thead>
+    <tbody>
+      <tr><td>One L1 shard host dies</td><td>HAClient reconnect failure</td><td>HAClient → standby host for that shard; or temporary re-hash to peers</td><td>Lost = un-replicated tail. Use sync replication if zero loss required.</td></tr>
+      <tr><td>L2 aggregator dies</td><td>Subscriber reconnect</td><td>Failover to peer L2; subscribers resume from bookmark</td><td>None &mdash; L2 is read-side only</td></tr>
+      <tr><td>Network partition between L1 and L2</td><td>Replication lag metric spikes</td><td>L1 keeps publishing locally; L2 catches up when link restores</td><td>Cross-shard subscribers see stale data until catch-up</td></tr>
+      <tr><td>Publisher host loses connectivity</td><td>HAClient logs reconnect</td><td>PublishStore replays buffered messages on reconnect</td><td>Bounded by PublishStore disk size</td></tr>
+      <tr><td>Subscriber dies and restarts</td><td>Client-side</td><td>Resume from bookmark; replay from TxLog</td><td>None if TxLog retention covers gap</td></tr>
+      <tr><td><strong>SOW snapshot storm</strong> (1000s of SOW-filtered subs reconnecting after a network blip)</td><td>L1 CPU spike + outbound queue depth growth</td><td>Snapshot deliveries are key-indexed so each is O(1); but 1000 concurrent snapshots saturate the network. Stagger reconnects on the client side (jittered backoff) or use HAClient's exponential reconnect.</td><td>None to messages; transient latency spike (seconds for unlucky subs)</td></tr>
+      <tr><td><strong>Filter-cache miss storm</strong> (config push adds many new filters at once)</td><td>L1 CPU near 100% briefly</td><td>AMPS compiles each new filter expression on first use. Deploy new subscriptions in batches of &le;100/min; let the cache warm.</td><td>None; latency degradation only</td></tr>
+      <tr><td><strong>SOW working set exceeds RAM</strong> (slow growth of keyed entities)</td><td>Page-fault rate climbs; latency p99 spikes</td><td>Add an L1 shard pair, re-shard hot SOW topics. Don't wait until it's hurting &mdash; alert at 80% memory.</td><td>None; latency degradation</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Phased rollout</h3>
+  <ol>
+    <li><strong>Phase 1 &mdash; single L1, no filters.</strong> Spec one L1 host, verify per-instance
+        ceilings with synthetic load (no SOW filters yet). Confirm 750k msg/s ingest + 4M
+        deliveries/s on the box you actually have. Validates raw publish/subscribe path.</li>
+    <li><strong>Phase 2 &mdash; single L1, with 1,250 filters.</strong> Add SOW topics with the
+        chosen key fields. Attach 1,250 synthetic subscribers, each with a unique filter on
+        SOW. Verify filter-eval CPU stays below 15 cores at full load. Adjust filter
+        expressions if any are unexpectedly expensive (e.g., regex / LIKE patterns).</li>
+    <li><strong>Phase 3 &mdash; sharded L1.</strong> Deploy all 20 L1 shards. Wire publishers
+        with shard-routing logic. Run at 25% load to validate end-to-end across shards.</li>
+    <li><strong>Phase 4 &mdash; L2 if needed.</strong> Add L2 replication for cross-shard SOW
+        filters (~15% of subscribers). Run a SOW snapshot storm test (simulate 2,500
+        subscribers reconnecting in 60 seconds) to validate L2 doesn't fall over.</li>
+    <li><strong>Phase 5 &mdash; ramp.</strong> Increase publisher count + msg rate in 10% steps.
+        Watch <em>two</em> metrics on every L1: outbound queue depth (network backpressure)
+        AND filter-eval CPU (filter overload). Stop at first hint of either and tune.</li>
+    <li><strong>Phase 6 &mdash; filter scale-out.</strong> Add subscriptions in batches of
+        100/min (not all at once). Each new subscription triggers filter compilation; bursty
+        adds cause cache-miss spikes. Verify the rolling-add pattern keeps p99 latency in budget.</li>
+    <li><strong>Phase 7 &mdash; failure drills.</strong> Kill an L1 host during load; verify
+        HAClient failover, latency spike duration, lost-message count (0 with sync replication),
+        and that the surviving 19 shards absorb the dead one's 1,250 filters without saturating.</li>
+  </ol>
+
+  <h3 id="ec2-deployment">Deploying this on AWS EC2</h3>
+  <p>
+    Same logical architecture, expressed in AWS primitives. The big AWS-specific decisions:
+    instance family (storage-optimized for the SOW path; memory-optimized for L2), placement
+    groups for intra-cluster latency, NIC strategy via multiple ENIs and ENA / EFA, and the
+    multi-AZ vs single-AZ tradeoff for HA. We optimize for <strong>latency first, then
+    durability</strong> &mdash; co-locate the data plane in one AZ inside a cluster placement
+    group, and replicate to another AZ for DR.
+  </p>
+
+  <h4>Instance selection &mdash; matching specs to instance types</h4>
+  <table>
+    <thead><tr><th>Tier</th><th>Recommended instance</th><th>vCPU / RAM</th><th>Local NVMe</th><th>Network</th><th>~On-demand $/mo</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>L1 shard</strong> (×20)</td>
+        <td><code>i4i.16xlarge</code></td>
+        <td class="num">64 / 512 GB</td>
+        <td class="num">4× 3.75 TB</td>
+        <td class="num">25 Gbps</td>
+        <td class="num">~$7,500</td>
+      </tr>
+      <tr>
+        <td><em>L1 alternative</em> (if you'd rather use EBS)</td>
+        <td><code>r7iz.16xlarge</code> + io2 Block Express</td>
+        <td class="num">64 / 512 GB</td>
+        <td class="num">EBS-only</td>
+        <td class="num">25 Gbps</td>
+        <td class="num">~$5,800 + EBS</td>
+      </tr>
+      <tr>
+        <td><strong>L2 aggregator</strong> (×4)</td>
+        <td><code>i4i.32xlarge</code></td>
+        <td class="num">128 / 1024 GB</td>
+        <td class="num">8× 3.75 TB</td>
+        <td class="num">75 Gbps</td>
+        <td class="num">~$15,000</td>
+      </tr>
+      <tr>
+        <td><em>L2 alternative</em> (max memory)</td>
+        <td><code>x2idn.32xlarge</code></td>
+        <td class="num">128 / 2048 GB</td>
+        <td class="num">2× 3.5 TB</td>
+        <td class="num">100 Gbps</td>
+        <td class="num">~$20,000</td>
+      </tr>
+      <tr>
+        <td><strong>Publisher edge</strong> (~1,000)</td>
+        <td><code>c7i.2xlarge</code></td>
+        <td class="num">8 / 16 GB</td>
+        <td class="num">EBS gp3</td>
+        <td class="num">up to 12.5 Gbps</td>
+        <td class="num">~$250 each</td>
+      </tr>
+      <tr>
+        <td><strong>Subscriber edge</strong> (~1,000)</td>
+        <td><code>m7i.2xlarge</code></td>
+        <td class="num">8 / 32 GB</td>
+        <td class="num">EBS gp3</td>
+        <td class="num">up to 12.5 Gbps</td>
+        <td class="num">~$280 each</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    <strong>Why <code>i4i</code> for L1 / L2:</strong> the local NVMe is non-virtualized SSD
+    storage directly attached to the host; latency is single-digit microseconds (vs EBS
+    gp3 at hundreds of µs). SOW writes hit local NVMe via mmap → page cache → async flush,
+    matching the bare-metal numbers in this guide. TxLog also goes on local NVMe.
+  </p>
+  <p>
+    <strong>Why not Graviton (<code>i4g</code> / <code>im4gn</code>):</strong> the AMPS server binary
+    is x86-64 only; arm64 instances would run under emulation and lose 2&ndash;4× performance.
+    Pin to Intel (<code>i4i</code>) or AMD (<code>i4i</code>-class equivalents when available).
+  </p>
+
+  <h4>Storage layout per L1 host</h4>
+  <pre><code># i4i.16xlarge has 4 × 3.75 TB NVMe (nvme1n1..nvme4n1)
+
+# /dev/nvme1n1  → mkfs.xfs, mount /var/lib/amps/sow   (XFS, noatime)
+# /dev/nvme2n1  → mkfs.xfs, mount /var/lib/amps/journal (TxLog)
+# /dev/nvme3n1  → spare (failover, snapshot staging)
+# /dev/nvme4n1  → spare or RAID-1 with nvme1n1 for SOW durability
+
+# fstab snippet
+/dev/nvme1n1  /var/lib/amps/sow      xfs  noatime,nodiratime,nofail  0 0
+/dev/nvme2n1  /var/lib/amps/journal  xfs  noatime,nodiratime,nofail  0 0</code></pre>
+  <div class="callout warn">
+    <strong>Instance store is ephemeral.</strong> Stop / start of the instance loses
+    local NVMe contents (reboot is fine; stop+start is not). Treat SOW as a runtime cache
+    that <em>can</em> be lost if the journal survives. Keep TxLog on a small EBS volume
+    if you can't tolerate replay-from-peer.
+  </div>
+
+  <h4>Network &mdash; topology + ENI design</h4>
+  <div class="diagram">
+    <svg viewBox="0 0 920 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AWS VPC topology for AMPS deployment">
+      <defs>
+        <marker id="ec2-arr" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#6cb6ff"/>
+        </marker>
+      </defs>
+
+      <!-- VPC outer -->
+      <rect x="20" y="20" width="880" height="420" rx="12"
+            fill="#161b22" stroke="#2a323d" stroke-width="2"/>
+      <text x="40" y="44" fill="#6cb6ff" font-family="-apple-system,sans-serif"
+            font-size="14" font-weight="700">VPC 10.0.0.0/16 — single region</text>
+
+      <!-- AZ A (primary) -->
+      <rect x="40" y="60" width="540" height="280" rx="10"
+            fill="#1d242d" stroke="#6cb6ff" stroke-width="1.5" stroke-dasharray="6 3"/>
+      <text x="60" y="84" fill="#6cb6ff" font-size="13" font-weight="700">AZ a — primary (cluster placement group)</text>
+
+      <!-- Client subnet -->
+      <rect x="55" y="100" width="510" height="56" rx="6"
+            fill="#0b0e12" stroke="#2a323d"/>
+      <text x="65" y="120" fill="#8b95a3" font-size="11">Client subnet 10.0.1.0/24 — ENI #1 on every node</text>
+      <text x="65" y="140" fill="#d7dde5" font-size="11" font-weight="600">publishers ↔ AMPS ↔ subscribers</text>
+
+      <!-- Replication subnet -->
+      <rect x="55" y="170" width="510" height="56" rx="6"
+            fill="#0b0e12" stroke="#d29922"/>
+      <text x="65" y="190" fill="#d29922" font-size="11">Replication subnet 10.0.2.0/24 — ENI #2 on L1/L2 only (EFA-enabled)</text>
+      <text x="65" y="210" fill="#d7dde5" font-size="11" font-weight="600">L1 → L2 replication, L1 ↔ standby L1</text>
+
+      <!-- Admin subnet -->
+      <rect x="55" y="240" width="510" height="56" rx="6"
+            fill="#0b0e12" stroke="#56d364"/>
+      <text x="65" y="260" fill="#56d364" font-size="11">Admin subnet 10.0.3.0/24 — ENI #3 on AMPS hosts only</text>
+      <text x="65" y="280" fill="#d7dde5" font-size="11" font-weight="600">Galvanometer, CloudWatch agent, SSM, log shipping</text>
+
+      <!-- AMPS nodes -->
+      <g font-family="-apple-system,sans-serif" font-size="10" font-weight="700">
+        <rect x="60" y="305" width="46" height="25" rx="3" fill="#1d242d" stroke="#6cb6ff"/>
+        <text x="83" y="322" text-anchor="middle" fill="#d7dde5">L1-0</text>
+        <rect x="110" y="305" width="46" height="25" rx="3" fill="#1d242d" stroke="#6cb6ff"/>
+        <text x="133" y="322" text-anchor="middle" fill="#d7dde5">L1-1</text>
+        <rect x="160" y="305" width="46" height="25" rx="3" fill="#1d242d" stroke="#6cb6ff"/>
+        <text x="183" y="322" text-anchor="middle" fill="#d7dde5">L1-2</text>
+        <text x="225" y="322" text-anchor="middle" fill="#8b95a3">···</text>
+        <rect x="245" y="305" width="46" height="25" rx="3" fill="#1d242d" stroke="#6cb6ff"/>
+        <text x="268" y="322" text-anchor="middle" fill="#d7dde5">L1-19</text>
+        <rect x="320" y="305" width="50" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="345" y="322" text-anchor="middle" fill="#d7dde5">L2-0</text>
+        <rect x="375" y="305" width="50" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="400" y="322" text-anchor="middle" fill="#d7dde5">L2-1</text>
+        <rect x="430" y="305" width="50" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="455" y="322" text-anchor="middle" fill="#d7dde5">L2-2</text>
+        <rect x="485" y="305" width="50" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="510" y="322" text-anchor="middle" fill="#d7dde5">L2-3</text>
+      </g>
+
+      <!-- AZ B (DR) -->
+      <rect x="600" y="60" width="280" height="280" rx="10"
+            fill="#1d242d" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/>
+      <text x="620" y="84" fill="#d29922" font-size="13" font-weight="700">AZ b — warm DR</text>
+
+      <rect x="615" y="100" width="250" height="40" rx="6" fill="#0b0e12" stroke="#2a323d"/>
+      <text x="625" y="125" fill="#8b95a3" font-size="10.5">Subnet 10.0.11.0/24, 10.0.12.0/24, 10.0.13.0/24</text>
+
+      <text x="740" y="170" text-anchor="middle" fill="#8b95a3" font-size="11">L1 standby pool (4 hosts, idle until failover)</text>
+      <text x="740" y="195" text-anchor="middle" fill="#8b95a3" font-size="11">L2 read-replica (1 host)</text>
+      <text x="740" y="220" text-anchor="middle" fill="#8b95a3" font-size="11">async sync replication from AZ-a</text>
+
+      <g font-family="-apple-system,sans-serif" font-size="10" font-weight="700">
+        <rect x="635" y="250" width="46" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="658" y="267" text-anchor="middle" fill="#d7dde5">L1-DR</text>
+        <rect x="685" y="250" width="46" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="708" y="267" text-anchor="middle" fill="#d7dde5">L1-DR</text>
+        <rect x="735" y="250" width="46" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="758" y="267" text-anchor="middle" fill="#d7dde5">L1-DR</text>
+        <rect x="785" y="250" width="46" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="808" y="267" text-anchor="middle" fill="#d7dde5">L1-DR</text>
+        <rect x="700" y="285" width="80" height="25" rx="3" fill="#1d242d" stroke="#d29922"/>
+        <text x="740" y="302" text-anchor="middle" fill="#d7dde5">L2-DR</text>
+      </g>
+
+      <!-- Replication arrow AZ-a → AZ-b -->
+      <line x1="580" y1="200" x2="600" y2="200"
+            stroke="#d29922" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ec2-arr)"/>
+
+      <!-- VPC endpoints / NAT / S3 -->
+      <rect x="40" y="360" width="840" height="64" rx="8"
+            fill="#0b0e12" stroke="#2a323d"/>
+      <text x="50" y="380" fill="#8b95a3" font-size="11.5" font-weight="600">VPC services</text>
+      <text x="50" y="400" fill="#d7dde5" font-size="11">S3 Gateway endpoint (backups, AMI staging) · SSM / Logs / Monitoring (Interface endpoints) · NAT Gateway (rare, only for license activation / package updates)</text>
+      <text x="50" y="416" fill="#d7dde5" font-size="11">PrivateLink for external client access · Transit Gateway → other VPCs / on-prem</text>
+    </svg>
+    <div class="diagram-caption">
+      AWS VPC topology: primary AZ holds the full data plane in a cluster placement group;
+      warm DR pool in a second AZ receives async replication. Three subnets per AZ map to the
+      three physical networks in the bare-metal design (client / replication / admin).
+    </div>
+  </div>
+
+  <h4>Key AWS networking config</h4>
+  <ul>
+    <li><strong>Cluster placement group</strong> for all L1 + L2 nodes in AZ-a. Guarantees
+        physical proximity → consistent sub-100 µs intra-cluster RTT.</li>
+    <li><strong>Enable ENA</strong> (Enhanced Networking) on every node. Multi-queue NIC,
+        SR-IOV; this is what makes the 25/100 Gbps throughput numbers real.</li>
+    <li><strong>Enable EFA</strong> (Elastic Fabric Adapter) on L1 and L2 replication ENIs.
+        Kernel-bypass OS support for the replication path; ~10 µs lower RTT than ENA-only.</li>
+    <li><strong>Multiple ENIs per host</strong> for traffic separation. ENI count limit on
+        <code>i4i.16xlarge</code> is 15 → 3 ENIs uses 20% of budget, plenty of room.</li>
+    <li><strong>Security groups, not NACLs,</strong> for the bulk of the rules. Default-deny
+        plus allow-from-SG references; reference the L1 SG from the publisher SG (mesh-style)
+        rather than CIDR-listing every host IP.</li>
+    <li><strong>Disable source/dest check</strong> only if you use the L1 nodes for
+        any kind of routing (most don't &mdash; leave it enabled).</li>
+    <li><strong>VPC endpoints</strong> for S3 / SSM / CloudWatch so admin traffic stays
+        within the VPC instead of going through a NAT gateway.</li>
+  </ul>
+
+  <h4>HA strategy &mdash; primary AZ vs warm DR</h4>
+  <table>
+    <thead><tr><th>Approach</th><th>Pros</th><th>Cons</th><th>Use when</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Single-AZ (recommended)</strong> with warm DR in a second AZ</td>
+        <td>Lowest intra-cluster latency (~50 µs); simpler operationally</td>
+        <td>AZ-level outage = failover lag (~30s to several min)</td>
+        <td>Latency-sensitive workloads; failover SLA can tolerate seconds-to-minutes</td>
+      </tr>
+      <tr>
+        <td>Multi-AZ active (L1 shards spread across 3 AZs)</td>
+        <td>Survives AZ outage with no failover</td>
+        <td>Cross-AZ RTT adds 0.5&ndash;2 ms; replication egress costs $$</td>
+        <td>HA is non-negotiable; latency budget has &gt;2 ms slack</td>
+      </tr>
+      <tr>
+        <td>Multi-region active-active</td>
+        <td>Geo-resilient, lowest latency for local users</td>
+        <td>Cross-region replication is async only; conflict resolution at app layer</td>
+        <td>Global user base; regional outages are part of the design</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>AMI strategy</h4>
+  <ol>
+    <li><strong>Base:</strong> Amazon Linux 2023 (kernel ≥ 6.1; great default tuning for ENA, EFA, NVMe).</li>
+    <li><strong>Bake-in:</strong> AMPS binary, libaio, libnuma, tuned profile, sysctl drops,
+        ulimits, CloudWatch agent, SSM agent. Build with Packer or EC2 Image Builder.</li>
+    <li><strong>Config:</strong> AMPS XML rendered at boot from SSM Parameter Store or
+        Secrets Manager (shard ID, TxLog targets, replication peer list). Use cloud-init.</li>
+    <li><strong>Versioning:</strong> tag AMIs with <code>amps-version</code> +
+        <code>amps-conf-version</code>. ASG/launch-template references the AMI; rolling
+        upgrades replace one shard at a time.</li>
+  </ol>
+
+  <h4>Sample Terraform skeleton</h4>
+  <pre><code>resource "aws_placement_group" "amps_cluster" {
+  name     = "amps-l1-l2"
+  strategy = "cluster"
+}
+
+resource "aws_launch_template" "amps_l1" {
+  name_prefix   = "amps-l1-"
+  image_id      = data.aws_ami.amps_baked.id
+  instance_type = "i4i.16xlarge"
+  placement     { group_name = aws_placement_group.amps_cluster.name }
+
+  network_interfaces { device_index = 0; security_groups = [aws_security_group.client.id]      } # client
+  network_interfaces { device_index = 1; security_groups = [aws_security_group.replication.id] } # repl
+  network_interfaces { device_index = 2; security_groups = [aws_security_group.admin.id]       } # admin
+
+  iam_instance_profile { name = aws_iam_instance_profile.amps.name }
+
+  user_data = base64encode(templatefile("${path.module}/cloud-init/amps-l1.yaml.tpl", {
+    shard_id     = "$${SHARD_ID}"          # filled in by ASG launch_template_overrides
+    parameter_store_prefix = "/amps/prod/l1"
+  }))
+
+  tag_specifications {
+    resource_type = "instance"
+    tags = { Role = "amps-l1", Tier = "prod" }
+  }
+}
+
+# One ASG per shard (size 1), so each gets a stable identity + EBS attachment / EIP.
+resource "aws_autoscaling_group" "amps_l1" {
+  for_each = toset([for i in range(20) : tostring(i)])
+  name                = "amps-l1-${each.key}"
+  max_size            = 1
+  min_size            = 1
+  desired_capacity    = 1
+  vpc_zone_identifier = [aws_subnet.client_az_a.id]
+
+  launch_template {
+    id      = aws_launch_template.amps_l1.id
+    version = "$Latest"
+  }
+
+  tag { key = "ShardID"; value = each.key; propagate_at_launch = true }
+}</code></pre>
+
+  <h4>Cost estimate (us-east-1, on-demand)</h4>
+  <table>
+    <thead><tr><th>Component</th><th class="num">Count</th><th class="num">$/month each</th><th class="num">Subtotal</th></tr></thead>
+    <tbody>
+      <tr><td>L1 shards (<code>i4i.16xlarge</code>)</td><td class="num">20</td><td class="num">$7,500</td><td class="num">$150,000</td></tr>
+      <tr><td>L2 aggregators (<code>i4i.32xlarge</code>)</td><td class="num">4</td><td class="num">$15,000</td><td class="num">$60,000</td></tr>
+      <tr><td>DR L1 standby pool (<code>i4i.16xlarge</code>)</td><td class="num">4</td><td class="num">$7,500</td><td class="num">$30,000</td></tr>
+      <tr><td>DR L2 standby (<code>i4i.32xlarge</code>)</td><td class="num">1</td><td class="num">$15,000</td><td class="num">$15,000</td></tr>
+      <tr><td>Publisher edge (<code>c7i.2xlarge</code>)</td><td class="num">1,000</td><td class="num">$250</td><td class="num">$250,000</td></tr>
+      <tr><td>Subscriber edge (<code>m7i.2xlarge</code>)</td><td class="num">1,000</td><td class="num">$280</td><td class="num">$280,000</td></tr>
+      <tr><td>EBS (TxLog backups, root volumes, snapshots)</td><td class="num">—</td><td class="num">—</td><td class="num">~$20,000</td></tr>
+      <tr><td>Cross-AZ data transfer (replication)</td><td class="num">—</td><td class="num">—</td><td class="num">~$15,000</td></tr>
+      <tr><td>VPC endpoints, NAT, CloudWatch, SSM, S3</td><td class="num">—</td><td class="num">—</td><td class="num">~$8,000</td></tr>
+      <tr><td><strong>Total on-demand</strong></td><td class="num"></td><td class="num"></td><td class="num"><strong>~$828,000 / month</strong></td></tr>
+      <tr><td><em>With 3-yr Savings Plan (60% off on-demand)</em></td><td class="num"></td><td class="num"></td><td class="num"><em>~$330,000 / month</em></td></tr>
+    </tbody>
+  </table>
+  <p>Edge hosts dominate the bill at ~$530k/mo. <strong>Consolidate publishers/subscribers per
+  host</strong> (50&ndash;100 each per <code>m7i.2xlarge</code>) where the workload allows &mdash;
+  doing so can cut edge cost by 2&ndash;4×. The AMPS broker tier itself is &lt;$300k/mo at scale.</p>
+
+  <h4>Operational hooks</h4>
+  <ul>
+    <li><strong>CloudWatch agent</strong> ships AMPS' admin REST metrics via custom metrics
+        every 15 s. Dashboards on per-shard ingress, filter eval rate, outbound queue depth,
+        SOW memory_bytes.</li>
+    <li><strong>SSM Run Command</strong> for emergency ops (capture diagnostic, force-rotate
+        TxLog, dump SOW stats). No SSH bastion required.</li>
+    <li><strong>EventBridge → Lambda</strong> on EC2 instance termination events &mdash;
+        triggers HAClient failover signaling on the edge tier.</li>
+    <li><strong>S3 lifecycle policy</strong> for rotated TxLog archives: hot in EBS 24 h,
+        S3 Standard 30 d, S3 Glacier Deep Archive thereafter.</li>
+    <li><strong>SCP / IAM boundaries</strong> for the AMPS account: no public IP creation,
+        no instance type smaller than what fits (sizing guardrail), KMS-required for EBS.</li>
+  </ul>
+
+  <h4>What NOT to do on AWS</h4>
+  <div class="dont"><span class="marker">DON'T</span><strong>Run AMPS on Spot instances.</strong>
+    Two-minute eviction notice is not long enough to fail a stateful shard over cleanly.
+    Use Spot only for non-critical edge subscribers that can reconnect transparently.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Put SOW on EBS gp3 for performance-critical paths.</strong>
+    gp3 latency floor is 400+ µs; AMPS SOW expects sub-50 µs. Local instance NVMe is
+    non-negotiable for L1.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Skip the cluster placement group.</strong>
+    Without it AWS may schedule your L1 shards on different physical racks → cross-rack
+    latency adds 100&ndash;500 µs per hop. Wrecks the latency budget.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Run AMPS on arm64 (Graviton) instance types.</strong>
+    The AMPS server is x86-64 only as of 5.x. Graviton would mean Rosetta-equivalent
+    translation; you'd lose 2&ndash;4× of the headline numbers.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Use Network Load Balancer in front of AMPS.</strong>
+    AMPS uses long-lived stateful connections with custom protocol; the NLB connection-idle
+    timeout (350 s) and flow tracking add complexity without benefit. Have clients connect
+    directly (DNS round-robin or HAClient with explicit endpoints).</div>
+
+  <h3 id="docker-consolidation">Cost-optimized variant: Docker consolidation on high-spec VMs</h3>
+  <p>
+    The $830k/mo on-demand cost above assumes one EC2 instance per AMPS shard and one
+    instance per publisher / subscriber. That's the safest layout (full hardware isolation
+    per role) but it leaves a lot of money on the table. Two big consolidation levers:
+  </p>
+  <ol>
+    <li><strong>Pack multiple AMPS shards as Docker containers on a few large bare-metal VMs.</strong>
+        Trades a wider blast radius for ~50% lower broker-tier cost.</li>
+    <li><strong>Consolidate edge publishers / subscribers into containers on big shared hosts.</strong>
+        Each edge process is a small CPU/RAM footprint; running 100 per host is straightforward
+        and cuts the edge bill by 20&times; or more. <em>This is the dominant saving</em> &mdash; edge
+        hosts were $530k of $830k.</li>
+  </ol>
+
+  <h4>The consolidated topology</h4>
+  <div class="ascii">
+   Original layout                          Consolidated layout
+   ───────────────                          ────────────────────
+   20 × i4i.16xlarge   ($150k/mo)    →    5 × i4i.metal         ($90k/mo)
+                                          [4 L1 containers per host]
+
+   4 × i4i.32xlarge    ($60k/mo)     →    2 × i4i.metal         ($36k/mo)
+                                          [2 L2 containers per host]
+
+   1000 × c7i.2xlarge  ($250k/mo)    →    10 × m7i.8xlarge      ($15k/mo)
+   publishers                              [100 pub containers per host]
+
+   1000 × m7i.2xlarge  ($280k/mo)    →    10 × m7i.8xlarge      ($15k/mo)
+   subscribers                             [100 sub containers per host]
+
+   DR + EBS + transfer  ~$88k/mo     →    same ~$88k/mo
+   ─────────────────────────────          ─────────────────────────────
+   TOTAL ~$828k/mo on-demand              TOTAL ~$244k/mo on-demand    (~70% lower)
+        ~$330k/mo with 3-yr SP                  ~$98k/mo  with 3-yr SP  (~70% lower)</div>
+
+  <h4>Per-host packing for the AMPS tier</h4>
+  <table>
+    <thead><tr><th>Host type</th><th>What it runs</th><th class="num">Shards / containers</th><th>Per-container resources</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>i4i.metal</code><br>(128 vCPU / 1024 GB / 8× 3.75 TB NVMe / 75 Gbps)</td>
+        <td>4 × L1 AMPS shards</td>
+        <td class="num">4 containers per host</td>
+        <td>32 cores · 240 GB RAM · 2 NVMe disks · 18 Gbps NIC budget</td>
+      </tr>
+      <tr>
+        <td><code>i4i.metal</code></td>
+        <td>2 × L2 aggregators</td>
+        <td class="num">2 containers per host</td>
+        <td>64 cores · 480 GB RAM · 4 NVMe disks · 35 Gbps NIC budget</td>
+      </tr>
+      <tr>
+        <td><code>m7i.8xlarge</code><br>(32 vCPU / 128 GB / 12.5 Gbps)</td>
+        <td>100 publisher processes (containers or pods)</td>
+        <td class="num">100 containers per host</td>
+        <td>0.3 cores · 1 GB RAM each. Light workload (100 msg/s per pub).</td>
+      </tr>
+      <tr>
+        <td><code>m7i.8xlarge</code></td>
+        <td>100 subscriber processes</td>
+        <td class="num">100 containers per host</td>
+        <td>0.3 cores · 1 GB RAM each. Each handles ~250 msg/s incoming.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>Critical: container isolation that actually works</h4>
+  <p>The whole point of packing 4 AMPS shards onto one host is they shouldn't notice. Three
+  things matter:</p>
+  <ol>
+    <li><strong>CPU pinning via cgroups.</strong> Use <code>--cpuset-cpus</code> so each shard
+        gets dedicated physical cores. <em>Never</em> overlap cpusets &mdash; one shard's filter
+        burst will starve its neighbour through cache thrashing alone.</li>
+    <li><strong>Memory hard limits.</strong> <code>--memory</code> + <code>--memory-swap</code>
+        equal value (no swap). A runaway SOW grow on one shard should hit OOM-kill on that
+        container, not page out the rest of the host.</li>
+    <li><strong>Disk separation.</strong> Mount distinct NVMe volumes per container; don't
+        share a single filesystem path. NVMe write IOPS are NOT a shared free resource at
+        these throughputs.</li>
+    <li><strong>Network: per-container ENI</strong> via AWS ENI Trunking (with ECS) or
+        <code>aws-vpc-cni</code> on EKS. <em>Don't</em> use Docker's default bridge with NAT &mdash;
+        the per-packet NAT cost eats latency. Alternative: <code>--network host</code> with
+        non-overlapping port assignments per shard.</li>
+  </ol>
+
+  <h4>Example: 4-shard L1 host with Docker Compose</h4>
+  <pre><code># /etc/amps/docker-compose.yml on a single i4i.metal host
+# Each shard gets 32 cores, 240 GB RAM, 2 dedicated NVMe drives.
+
+services:
+  amps-l1-shard-0:
+    image: amps:5.3.5.94
+    container_name: amps-l1-shard-0
+    cpuset: "0-31"
+    mem_limit: 240g
+    memswap_limit: 240g
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+      memlock: -1
+    network_mode: host                       # shard-0 owns port 9007 / 8085
+    volumes:
+      - /mnt/nvme1:/var/lib/amps/sow
+      - /mnt/nvme2:/var/lib/amps/journal
+      - /etc/amps/configs/shard-0.xml:/etc/amps/config.xml:ro
+    restart: unless-stopped
+
+  amps-l1-shard-1:
+    image: amps:5.3.5.94
+    container_name: amps-l1-shard-1
+    cpuset: "32-63"
+    mem_limit: 240g
+    memswap_limit: 240g
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+      memlock: -1
+    network_mode: host                       # shard-1 owns port 9017 / 8086
+    volumes:
+      - /mnt/nvme3:/var/lib/amps/sow
+      - /mnt/nvme4:/var/lib/amps/journal
+      - /etc/amps/configs/shard-1.xml:/etc/amps/config.xml:ro
+    restart: unless-stopped
+
+  amps-l1-shard-2:
+    image: amps:5.3.5.94
+    container_name: amps-l1-shard-2
+    cpuset: "64-95"
+    mem_limit: 240g
+    memswap_limit: 240g
+    # ...same pattern, port 9027 / 8087, /mnt/nvme5+6
+
+  amps-l1-shard-3:
+    image: amps:5.3.5.94
+    container_name: amps-l1-shard-3
+    cpuset: "96-127"
+    mem_limit: 240g
+    memswap_limit: 240g
+    # ...same pattern, port 9037 / 8088, /mnt/nvme7+8</code></pre>
+
+  <p>The corresponding <code>shard-N.xml</code> config differs only in:</p>
+  <ul>
+    <li><code>&lt;Name&gt;</code> (unique per shard for replication identity)</li>
+    <li><code>&lt;Transport&gt;&lt;InetAddr&gt;</code> (unique port per shard since network=host)</li>
+    <li><code>&lt;Admin&gt;&lt;InetAddr&gt;</code> (unique admin port)</li>
+    <li><code>&lt;Replication&gt;&lt;Destination&gt;</code> (peer shard addresses)</li>
+  </ul>
+
+  <h4>Edge consolidation &mdash; the bigger saving</h4>
+  <p>
+    1000 publishers don't need 1000 EC2 instances. Each publisher is a small process pushing
+    100 msg/s; 100 of them comfortably share one <code>m7i.8xlarge</code>:
+  </p>
+  <pre><code># Run 100 publisher processes per host
+# Each one is a thin Python/Java/C++ process holding an AMPS HAClient.
+# Container or systemd unit per process; doesn't matter operationally.
+
+# Example: a tiny container per publisher, addressed by env var
+docker run -d \
+  --name pub-${PUB_ID} \
+  --cpus "0.3" \
+  --memory "1g" \
+  -e SHARD_TARGET="amps-l1-shard-$((PUB_ID % 20))" \
+  -e PUB_ID=${PUB_ID} \
+  publisher:1.0</code></pre>
+  <p>
+    Run 100 of these per <code>m7i.8xlarge</code> (32 vCPU / 128 GB). Resource math:
+    100 × 0.3 cores = 30 cores (full host CPU budget with headroom); 100 × 1 GB = 100 GB RAM
+    (75% of host). Network: 100 × 100 msg/s × 1 KB = 10 MB/s outbound = 80 Mbps; trivial against
+    the 12.5 Gbps NIC.
+  </p>
+  <p>
+    Same shape for subscribers: 100 subscriber processes per <code>m7i.8xlarge</code>, each
+    receiving ~250 msg/s = 25 MB/s total = 200 Mbps inbound. Comfortably under NIC budget.
+  </p>
+
+  <h4>Cost comparison &mdash; original vs consolidated</h4>
+  <table>
+    <thead><tr><th>Tier</th><th>Original</th><th class="num">$/mo on-demand</th><th>Consolidated</th><th class="num">$/mo on-demand</th><th class="num">Savings</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>L1 ingest (20 shards)</td>
+        <td>20 × <code>i4i.16xlarge</code></td>
+        <td class="num">$150,000</td>
+        <td>5 × <code>i4i.metal</code> w/ 4 shards each</td>
+        <td class="num">$90,000</td>
+        <td class="num">$60k (40%)</td>
+      </tr>
+      <tr>
+        <td>L2 aggregator (4)</td>
+        <td>4 × <code>i4i.32xlarge</code></td>
+        <td class="num">$60,000</td>
+        <td>2 × <code>i4i.metal</code> w/ 2 aggregators each</td>
+        <td class="num">$36,000</td>
+        <td class="num">$24k (40%)</td>
+      </tr>
+      <tr>
+        <td>DR pool</td>
+        <td>4 L1 + 1 L2 standby</td>
+        <td class="num">$45,000</td>
+        <td>1 × <code>i4i.metal</code> (4 idle shard containers)</td>
+        <td class="num">$18,000</td>
+        <td class="num">$27k (60%)</td>
+      </tr>
+      <tr>
+        <td>Publisher edge (1000)</td>
+        <td>1000 × <code>c7i.2xlarge</code></td>
+        <td class="num">$250,000</td>
+        <td>10 × <code>m7i.8xlarge</code> w/ 100 procs each</td>
+        <td class="num">$15,000</td>
+        <td class="num"><strong>$235k (94%)</strong></td>
+      </tr>
+      <tr>
+        <td>Subscriber edge (1000)</td>
+        <td>1000 × <code>m7i.2xlarge</code></td>
+        <td class="num">$280,000</td>
+        <td>10 × <code>m7i.8xlarge</code> w/ 100 procs each</td>
+        <td class="num">$15,000</td>
+        <td class="num"><strong>$265k (95%)</strong></td>
+      </tr>
+      <tr>
+        <td>EBS, cross-AZ transfer, endpoints</td>
+        <td>same</td>
+        <td class="num">$43,000</td>
+        <td>same</td>
+        <td class="num">$43,000</td>
+        <td class="num">—</td>
+      </tr>
+      <tr style="background: var(--bg-elev2)">
+        <td><strong>TOTAL on-demand</strong></td><td></td>
+        <td class="num"><strong>$828,000</strong></td>
+        <td></td>
+        <td class="num"><strong>$217,000</strong></td>
+        <td class="num"><strong>$611k (74%)</strong></td>
+      </tr>
+      <tr style="background: var(--bg-elev2)">
+        <td><em>With 3-yr Savings Plan</em></td><td></td>
+        <td class="num"><em>$330,000</em></td>
+        <td></td>
+        <td class="num"><em>$87,000</em></td>
+        <td class="num"><em>$243k (74%)</em></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>What you give up &mdash; honest tradeoffs</h4>
+  <table>
+    <thead><tr><th>Tradeoff</th><th>Impact</th><th>Mitigation</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Blast radius</td>
+        <td>One <code>i4i.metal</code> host failure kills 4 shards instead of 1. 20% of capacity gone, not 5%.</td>
+        <td>Distribute shards across hosts so no two adjacent shards (in the routing hash) live on the same host. Have DR pool ready.</td>
+      </tr>
+      <tr>
+        <td>Noisy neighbour</td>
+        <td>One shard's filter-storm during a snapshot burst can steal cache / memory bandwidth from neighbours, briefly spiking latency on the others.</td>
+        <td>Hard cpuset pinning + memory limits as shown above. Watch for L3 cache misses via CloudWatch detailed metrics.</td>
+      </tr>
+      <tr>
+        <td>Network contention</td>
+        <td>4 shards share one 75 Gbps NIC. If three shards burst simultaneously they can saturate the host NIC even though each is under its individual budget.</td>
+        <td>Per-container ENI (ECS ENI Trunking / EKS aws-vpc-cni) gives each shard a separate flow-tracked virtual NIC. Or accept the risk if peak aggregate is well under 75 Gbps.</td>
+      </tr>
+      <tr>
+        <td>Operational complexity</td>
+        <td>Container orchestration adds a layer. Now you have to think about Docker daemon health, image rollouts, container restart policies.</td>
+        <td>Use ECS task definitions (1 task = 1 shard) or Kubernetes StatefulSets. Both handle the lifecycle natively.</td>
+      </tr>
+      <tr>
+        <td>Edge-tier consolidation = shared fate</td>
+        <td>100 publishers on one host means 100 publishers go down together. For mission-critical publishers, this might be unacceptable.</td>
+        <td>Keep critical publishers on dedicated small hosts (~5% of total); consolidate the bulk. The 80/20 of cost is in the bulk.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>Orchestration options</h4>
+  <table>
+    <thead><tr><th>Option</th><th>Good for</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>ECS on dedicated EC2</strong></td>
+        <td>AWS-native, no extra control plane</td>
+        <td>Task per shard. Use awsvpc network mode with ENI Trunking. Sized tasks + cluster placement group.</td>
+      </tr>
+      <tr>
+        <td><strong>EKS (Kubernetes)</strong></td>
+        <td>Multi-cloud / on-prem portability</td>
+        <td>StatefulSet per shard. Topology spread constraints to distribute shards across nodes. EBS CSI for journal, local-path provisioner for SOW.</td>
+      </tr>
+      <tr>
+        <td><strong>Plain Docker + ASGs</strong></td>
+        <td>Smallest moving parts</td>
+        <td>One ASG per host group; <code>docker compose up -d</code> via user-data. Works fine for &lt;50 hosts.</td>
+      </tr>
+      <tr>
+        <td><strong>Nomad</strong></td>
+        <td>HashiCorp shops</td>
+        <td>Lighter than Kubernetes; first-class CPU pinning support.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h4>When to consolidate vs when to keep things separate</h4>
+  <div class="do"><span class="marker">DO</span><strong>Consolidate edge publishers and subscribers aggressively.</strong>
+    Even at the most conservative density (50 per host) you'll save 90%+ on the edge bill. There's almost no scenario where 1 EC2 per publisher is the right answer.</div>
+  <div class="do"><span class="marker">DO</span><strong>Consolidate 2-4 shards per AMPS broker host once you trust the isolation setup.</strong>
+    Validate first with 2 shards / host; ramp to 4 after a week of clean ops.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Pack more than 4 AMPS shards per host until you've tested failure modes.</strong>
+    Past 4 the blast radius starts to dominate the cost savings. The math gets bad below 5 hosts.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Consolidate L1 and L2 onto the same host.</strong>
+    They share fault domains and replication traffic crosses host boundaries unpredictably. Keep their hardware fates separate.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Consolidate critical low-latency publishers (e.g., order routing).</strong>
+    For paths where ~10 µs of CPU contention matters, give them dedicated CPUs. The other 95% can be packed tight.</div>
+
+  <div class="callout warn">
+    <strong>This architecture is feasible but not cheap &mdash; even consolidated.</strong>
+    The bare-metal-per-shard layout is ~$830k/mo on-demand (~$330k/mo with 3-yr Savings Plans).
+    The Docker-consolidated variant lands at ~$217k/mo on-demand (~$87k/mo with savings plans)
+    &mdash; a 74% reduction, dominated by edge-tier consolidation. Validate the workload before
+    committing &mdash; many teams that <em>think</em> they need 5M msg/s with 25,000 unique-filter
+    SOW subscribers actually need 500k with better filter design (fewer distinct filters, more
+    per-topic routing, or materialized views consolidating common predicates).
+  </div>
+
+  <h3>If you could change one thing &mdash; reduce filter cardinality</h3>
+  <p>The 25,000-unique-filter requirement is the design's biggest cost driver. If you can
+  consolidate filters into ~100 materialized views (subscribers attaching to the view that
+  best matches their interest, with one final equality predicate), the entire system shrinks:</p>
+  <ul>
+    <li>L1 shard count: 20 → 10 (half the hardware)</li>
+    <li>Per-shard CPU: 64-core → 32-core (1/3 cost)</li>
+    <li>Memory: 384 GB → 256 GB per shard</li>
+    <li>p99 latency improves by 20-30% (less filter scan)</li>
+  </ul>
+  <p>Before signing off on the 25k-filter design, ask: <em>can the same business outcome be
+  achieved with 100 carefully-chosen views?</em> 90% of the time, yes.</p>
+
+  <h2 id="style-guide">The style guide &mdash; DO &amp; DON'T</h2>
+
+  <h3>Architecture</h3>
+  <div class="do"><span class="marker">DO</span><strong>Use per-topic routing for high-cardinality fan-out.</strong>
+    Topic-hash dispatch is O(1) regardless of subscription count. The simplest, most predictable scaling pattern.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Use 1000+ distinct content filters across subscribers.</strong>
+    Server filter scan is O(N); throughput collapses linearly. Move the routing key into the topic name.</div>
+  <div class="do"><span class="marker">DO</span><strong>Declare SOW only when you'll use the snapshot or key-update semantics.</strong>
+    Every SOW publish costs an index lookup + slab write. Free pub/sub if you don't need it.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Run reads and writes through a single AMPS instance past its ceiling.</strong>
+    AMPS doesn't internally partition CPU between ingest and fanout. Add read replicas (replicated topics).</div>
+
+  <h3>Network &amp; protocol</h3>
+  <div class="do"><span class="marker">DO</span><strong>Set <code>TcpNoDelay=true</code> always on AMPS Transports.</strong>
+    Nagle's algorithm adds milliseconds to small-message latency for no benefit on AMPS' framed protocol.</div>
+  <div class="do"><span class="marker">DO</span><strong>Set transport <code>ReceiveBufferSize</code> / <code>SendBufferSize</code> to 4&ndash;16 MB.</strong>
+    Absorbs publish bursts. Kernel caps via <code>net.core.{r,w}mem_max</code>; raise both.</div>
+  <div class="do"><span class="marker">DO</span><strong>Use <code>nvfix</code> or <code>binary</code> when you control both ends.</strong>
+    2&ndash;3× server throughput vs <code>json</code> on identical hardware.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Put <code>.</code> in topic names.</strong>
+    AMPS subscribe topics are regex by default. The dot matches any character. Silent over-delivery.</div>
+
+  <h3>Publisher hygiene</h3>
+  <div class="do"><span class="marker">DO</span><strong>Call <code>publish_flush()</code> every 50&ndash;500 publishes in long-running loops.</strong>
+    Bounds the in-flight buffer; prevents server-side backpressure disconnects.</div>
+  <div class="do"><span class="marker">DO</span><strong>Pre-build per-key payload templates in hot publish loops.</strong>
+    String formatting is often the publisher's main CPU cost.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Open and close a Client per message.</strong>
+    Connect once, reuse for the lifetime of the publisher process. Connection cost is non-trivial.</div>
+  <div class="do"><span class="marker">DO</span><strong>Use <code>PublishStore</code> when at-least-once delivery is required.</strong>
+    The 10&ndash;20% overhead is a fraction of what rolling-your-own would cost.</div>
+
+  <h3>Subscriber hygiene</h3>
+  <div class="do"><span class="marker">DO</span><strong>Keep callback handlers short.</strong>
+    Grab the data, hand off to a worker pool. The reader thread should never block.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Subscribe without a bookmark in production.</strong>
+    After any reconnect you miss everything published during the gap. Use <code>bookmark_subscribe</code>.</div>
+  <div class="do"><span class="marker">DO</span><strong>Apply server-side projection via <code>returns=()</code> for wide messages.</strong>
+    Cuts subscriber bandwidth with no client-side parsing change.</div>
+  <div class="do"><span class="marker">DO</span><strong>Use conflated subscriptions for slow consumers.</strong>
+    Stops one laggy subscriber from back-pressuring the entire topic.</div>
+
+  <h3>SOW</h3>
+  <div class="do"><span class="marker">DO</span><strong>Match the SOW key to the field your filters use for equality.</strong>
+    AMPS uses the key index for SOW snapshot delivery on matching equality filters.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Key a SOW on a low-cardinality field.</strong>
+    5 distinct values across 1M messages = a 5-row SOW that gets constantly rewritten.</div>
+  <div class="do"><span class="marker">DO</span><strong>Put SOW files on NVMe.</strong>
+    Memory-mapped files are mostly RAM at steady state but cold-start and rare writes hit disk; spinning storage is a bottleneck.</div>
+
+  <h3>Operations</h3>
+  <div class="do"><span class="marker">DO</span><strong>Set log level to <code>warning</code> or higher in production.</strong>
+    <code>info</code> can cost 5&ndash;15% throughput on busy servers.</div>
+  <div class="do"><span class="marker">DO</span><strong>Verify configs in CI with <code>ampServer --verify-config</code>.</strong>
+    Catches XML errors before they hit production.</div>
+  <div class="do"><span class="marker">DO</span><strong>Separate admin / replication / client networks.</strong>
+    Galvanometer queries shouldn't compete with the trading path.</div>
+  <div class="dont"><span class="marker">DON'T</span><strong>Run on transparent huge pages without testing.</strong>
+    THP can cause unpredictable latency spikes for memory-mapped workloads. Use <code>never</code> or <code>madvise</code>.</div>
+
+  <h2 id="checklist">Pre-production checklist</h2>
+
+  <h3>Linux host</h3>
+  <ol>
+    <li><strong>ulimits:</strong> <code>nofile ≥ 1048576</code>, <code>nproc ≥ 65535</code>,
+        <code>memlock unlimited</code> for the AMPS user.</li>
+    <li><strong>sysctl:</strong> <code>somaxconn=65535</code>, <code>tcp_max_syn_backlog=65535</code>,
+        <code>net.core.{r,w}mem_max ≥ 16777216</code>, <code>vm.swappiness=0</code>,
+        <code>vm.overcommit_memory=0</code>, <code>fs.file-max=2097152</code>.</li>
+    <li><strong>Transparent huge pages:</strong> <code>never</code> or <code>madvise</code>.</li>
+    <li><strong>CPU governor:</strong> <code>performance</code>.</li>
+    <li><strong>IRQ affinity:</strong> NICs IRQs pinned away from AMPS cores.</li>
+    <li><strong>NUMA:</strong> AMPS pinned to the NIC's node via <code>numactl</code>.</li>
+    <li><strong>Storage:</strong> NVMe for SOW and TxLog; <code>noatime</code> mount option.</li>
+  </ol>
+
+  <h3>Network</h3>
+  <ol>
+    <li><strong>10 GbE minimum</strong> on the client-facing NIC.</li>
+    <li><strong>Jumbo frames (MTU 9000)</strong> on isolated networks.</li>
+    <li><strong>NIC ring buffers:</strong> <code>ethtool -G ... rx 4096 tx 4096</code>.</li>
+    <li><strong>RSS:</strong> enabled with queue count ≈ active core count.</li>
+    <li><strong>Separate networks:</strong> client / replication / management.</li>
+  </ol>
+
+  <h3>AMPS config</h3>
+  <ol>
+    <li><strong>Transport tuning:</strong> 4&ndash;16 MB buffers, <code>TcpNoDelay=true</code>,
+        <code>TcpKeepAlive=true</code>, <code>ReuseAddr=true</code>.</li>
+    <li><strong>Logging:</strong> level <code>warning</code> or higher; file target with
+        rotation.</li>
+    <li><strong>SOW:</strong> only declared topics that need it; keys match filter fields;
+        files under NVMe path.</li>
+    <li><strong>TxLog:</strong> on separate disk from SOW; topics that need at-least-once
+        delivery are journaled.</li>
+    <li><strong>Replication:</strong> sync vs async chosen per topic's durability SLA.</li>
+    <li><strong>Admin port:</strong> bound to management interface, firewalled from public.</li>
+    <li><strong>Verify in CI:</strong> <code>ampServer --verify-config</code> on every change.</li>
+  </ol>
+
+  <h3>Application</h3>
+  <ol>
+    <li><strong>Routing:</strong> per-topic for high-cardinality fan-out; filter mode only
+        when filter count &lt; 100.</li>
+    <li><strong>Message type:</strong> <code>nvfix</code> or <code>binary</code> for
+        high-throughput paths; <code>json</code> only for human-readable contexts.</li>
+    <li><strong>Publishers:</strong> periodic <code>publish_flush()</code>, pre-built
+        payload templates, PublishStore for durability-required streams.</li>
+    <li><strong>Subscribers:</strong> short callbacks with thread-pool handoff,
+        bookmark-based recovery, projection for wide messages, conflation for slow consumers.</li>
+    <li><strong>Topic names:</strong> regex-safe (no <code>.</code>, <code>*</code>,
+        <code>?</code>), hierarchical with stable separators.</li>
+    <li><strong>Observability:</strong> end-to-end latency tracked via sampled timestamp
+        round-trips; admin metrics scraped into Prometheus / Datadog / equivalent.</li>
+  </ol>
+
+  <footer>
+    <p>Companion document: <a href="amps-guidebook.html">AMPS in Docker — Guidebook &amp; Benchmarks</a>
+       contains measured performance numbers from a specific Mac+Rosetta+Docker setup, the
+       interactive sizing simulator, and recipe-by-recipe configuration examples calibrated
+       to those measurements.</p>
+    <p>Canonical AMPS documentation is at <a href="https://docs.crankuptheamps.com/">docs.crankuptheamps.com</a>.
+       Specific config-element reference, message-type details, and replication topology
+       options live there; this guide indexes the practitioner-level decisions one layer up
+       from those reference pages.</p>
+  </footer>
+</main>
+
+</div>
+</body>
+</html>

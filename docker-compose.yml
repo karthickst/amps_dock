@@ -1,0 +1,38 @@
+services:
+  amps:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        AMPS_VERSION: 5.3.5.94
+    image: amps:5.3.5.94
+    container_name: amps
+    platform: linux/amd64
+    ports:
+      - "9007:9007"   # client / messaging
+      - "8085:8085"   # admin HTTP
+    volumes:
+      - ./config:/etc/amps        # put your config.xml here (auto-generated on first run)
+      - amps-data:/var/lib/amps   # SOW / journal / state
+      - amps-logs:/var/log/amps
+    # Bench targets ~13k concurrent connections + high msg rate.
+    # nofile = 1M, nproc = 64k, lock no memory limit.
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+      nproc: 65535
+      memlock: -1
+    # Hint to the Docker Desktop scheduler. Real CPU/RAM caps are set in
+    # Docker Desktop -> Settings -> Resources. For the bench, bump those
+    # to >= 8 CPUs and >= 16 GB RAM.
+    deploy:
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 16G
+    restart: unless-stopped
+
+volumes:
+  amps-data:
+  amps-logs:
